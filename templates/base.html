@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{% block title %}RoboFlowClone{% endblock %}</title>
+
+    <!-- Tailwind via CDN with custom theme (no purple) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              primary: {
+                50: "#eff6ff",
+                100: "#dbeafe",
+                200: "#bfdbfe",
+                300: "#93c5fd",
+                400: "#60a5fa",
+                500: "#3b82f6",
+                600: "#2563eb",
+                700: "#1d4ed8",
+                800: "#1e40af",
+                900: "#1e3a8a",
+              },
+              accent: {
+                400: "#22c55e",
+                500: "#16a34a",
+                600: "#15803d",
+              },
+              ink: "#020617",
+              slateSoft: "#0f172a",
+            },
+          },
+        },
+      };
+    </script>
+  </head>
+
+  <body class="bg-slate-900 text-slate-100 min-h-screen">
+    <div
+      class="fixed inset-0 -z-10 bg-gradient-to-br from-primary-900 via-slate-900 to-emerald-900 opacity-90"
+    ></div>
+
+    <div class="min-h-screen flex flex-col">
+      <!-- Top navigation -->
+      <header
+        class="border-b border-white/10 bg-slate-900/60 backdrop-blur sticky top-0 z-30"
+      >
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div
+              class="h-8 w-8 rounded-xl bg-gradient-to-tr from-primary-500 via-cyan-400 to-accent-500 shadow-lg shadow-primary-900/40 flex items-center justify-center"
+            >
+              <span class="text-xs font-black tracking-tight">RF</span>
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="font-semibold tracking-tight">RoboFlowClone</span>
+                <span
+                  class="inline-flex items-center rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-300 border border-emerald-500/30"
+                >
+                  MVP Studio
+                </span>
+              </div>
+              <p class="text-xs text-slate-400">
+                Build, annotate & export datasets tailored for YOLO.
+              </p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-3">
+            <button
+              type="button"
+              onclick="openQuickTour()"
+              class="hidden sm:inline-flex items-center rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-slate-100 hover:bg-white/10 transition"
+            >
+              Quick tour
+            </button>
+            <a
+              href="/projects/new"
+              class="inline-flex items-center rounded-lg bg-gradient-to-r from-primary-500 via-sky-400 to-accent-500 px-3 py-1.5 text-xs font-semibold text-slate-950 shadow-lg shadow-primary-900/40 hover:brightness-110 transition"
+            >
+              + New project
+            </a>
+          </div>
+        </div>
+      </header>
+
+      <div class="flex-1 flex overflow-hidden">
+        <!-- Sidebar -->
+        <aside
+          class="hidden md:flex w-64 flex-col border-r border-white/10 bg-slate-950/40 backdrop-blur-sm"
+        >
+          <nav class="flex-1 px-3 py-4 space-y-2 text-sm">
+            <a
+              href="/dashboard"
+              class="flex items-center gap-3 rounded-lg px-3 py-2 text-slate-100 bg-white/5 border border-white/10"
+            >
+              <span
+                class="h-7 w-7 rounded-lg bg-gradient-to-tr from-primary-500 to-sky-400 flex items-center justify-center text-xs font-semibold"
+                >D</span
+              >
+              <div class="flex flex-col">
+                <span class="font-medium">Dashboard</span>
+                <span class="text-[11px] text-slate-400"
+                  >Overview of projects & activity</span
+                >
+              </div>
+            </a>
+
+            <div class="mt-4">
+              <p class="px-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wide">
+                Workspace
+              </p>
+              <div class="mt-2 space-y-1">
+                <a
+                  href="/dashboard"
+                  class="w-full flex items-center justify-between rounded-lg px-3 py-2 text-slate-300 hover:bg-white/5"
+                >
+                  <span class="flex items-center gap-2">
+                    <span
+                      class="h-6 w-6 rounded-md bg-slate-800 flex items-center justify-center text-[11px]"
+                      >P</span
+                    >
+                    Projects
+                  </span>
+                  <span class="text-[10px] text-slate-500">Shift + P</span>
+                </a>
+                <a
+                  href="/models"
+                  class="w-full flex items-center justify-between rounded-lg px-3 py-2 text-slate-300 hover:bg-white/5"
+                >
+                  <span class="flex items-center gap-2">
+                    <span
+                      class="h-6 w-6 rounded-md bg-slate-800 flex items-center justify-center text-[11px]"
+                      >M</span
+                    >
+                    Models
+                  </span>
+                  <span class="text-[10px] text-slate-500">Shift + M</span>
+                </a>
+                <a
+                  href="/exports"
+                  class="w-full flex items-center justify-between rounded-lg px-3 py-2 text-slate-300 hover:bg-white/5"
+                >
+                  <span class="flex items-center gap-2">
+                    <span
+                      class="h-6 w-6 rounded-md bg-slate-800 flex items-center justify-center text-[11px]"
+                      >E</span
+                    >
+                    Exports
+                  </span>
+                  <span class="text-[10px] text-slate-500">Shift + E</span>
+                </a>
+              </div>
+            </div>
+          </nav>
+
+          <div class="border-t border-white/5 px-3 py-3 text-[11px] text-slate-500">
+            <div class="flex items-center justify-between">
+              <span>GPU status</span>
+              <span
+                class="inline-flex items-center rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-300 border border-emerald-500/30"
+              >
+                Local
+              </span>
+            </div>
+            <div class="mt-2 h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
+              <div class="h-full w-2/5 bg-gradient-to-r from-emerald-400 to-sky-400"></div>
+            </div>
+          </div>
+        </aside>
+
+        <!-- Main content -->
+        <main class="flex-1 overflow-y-auto">
+          <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+            {% block content %}{% endblock %}
+          </div>
+        </main>
+      </div>
+    </div>
+
+    <!-- Toast notifications container -->
+    <div
+      id="toast-root"
+      class="pointer-events-none fixed inset-0 z-40 flex flex-col items-end gap-2 px-4 py-4 sm:px-6 sm:py-6"
+    ></div>
+
+    <script>
+      // Lightweight Tailwind toast helper, available globally as window.showToast
+      window.showToast = function (message, variant = 'info', timeout = 3500) {
+        try {
+          const root = document.getElementById('toast-root');
+          if (!root) return;
+
+          const wrapper = document.createElement('div');
+          wrapper.className =
+            'pointer-events-auto max-w-sm w-full sm:w-80 rounded-xl border px-3 py-2 text-xs shadow-lg shadow-black/40 flex items-start gap-2 animate-[fade-in_0.15s_ease-out]';
+
+          let bgClasses =
+            'bg-slate-900/95 border-white/15 text-slate-50'; // default / info
+          if (variant === 'success') {
+            bgClasses = 'bg-emerald-900/90 border-emerald-400/40 text-emerald-50';
+          } else if (variant === 'error') {
+            bgClasses = 'bg-red-900/90 border-red-400/40 text-red-50';
+          } else if (variant === 'warning') {
+            bgClasses = 'bg-amber-900/90 border-amber-400/40 text-amber-50';
+          }
+
+          wrapper.className += ' ' + bgClasses;
+
+          const text = document.createElement('div');
+          text.className = 'flex-1 leading-snug';
+          text.textContent = message;
+
+          const closeBtn = document.createElement('button');
+          closeBtn.type = 'button';
+          closeBtn.className =
+            'ml-2 mt-0.5 inline-flex h-4 w-4 items-center justify-center rounded-full border border-white/30 text-[10px] hover:bg-white/15 focus:outline-none';
+          closeBtn.textContent = '×';
+          closeBtn.onclick = () => {
+            root.removeChild(wrapper);
+          };
+
+          wrapper.appendChild(text);
+          wrapper.appendChild(closeBtn);
+          root.appendChild(wrapper);
+
+          if (timeout > 0) {
+            setTimeout(() => {
+              if (root.contains(wrapper)) {
+                root.removeChild(wrapper);
+              }
+            }, timeout);
+          }
+        } catch (e) {
+          console.error('Toast error:', e);
+        }
+      };
+
+      // Keyboard shortcuts for workspace navigation
+      window.addEventListener('keydown', (event) => {
+        if (!event.shiftKey) return;
+        const key = event.key.toLowerCase();
+        if (key === 'p') {
+          window.location.href = '/dashboard';
+        } else if (key === 'm') {
+          window.location.href = '/models';
+        } else if (key === 'e') {
+          window.location.href = '/exports';
+        }
+      });
+
+      // Quick tour modal helpers
+      function openQuickTour() {
+        const existing = document.getElementById('quick-tour-modal');
+        if (existing) {
+          existing.classList.remove('hidden');
+          return;
+        }
+
+        const wrapper = document.createElement('div');
+        wrapper.id = 'quick-tour-modal';
+        wrapper.className =
+          'fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm';
+
+        wrapper.innerHTML = `
+          <div class="w-full max-w-lg rounded-2xl border border-white/10 bg-slate-900 px-6 py-5 shadow-2xl text-xs text-slate-100">
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <p class="text-sm font-semibold">Quick tour</p>
+                <p class="mt-1 text-[11px] text-slate-400">
+                  Short overview of how to use this workspace.
+                </p>
+              </div>
+              <button
+                type="button"
+                class="rounded-full border border-white/10 bg-white/5 px-2 py-1 text-[11px] text-slate-200 hover:bg-white/10"
+                onclick="closeQuickTour()"
+              >
+                ✕
+              </button>
+            </div>
+            <ol class="space-y-2 text-[11px] text-slate-200 list-decimal list-inside">
+              <li><span class="font-semibold">Upload</span>: Start on the upload page to create a project and upload images.</li>
+              <li><span class="font-semibold">Annotate</span>: Open a project, upload images, and label them in the annotation editor.</li>
+              <li><span class="font-semibold">Versions</span>: Use the Dataset Versions tab to configure preprocessing, augmentation, and splits.</li>
+              <li><span class="font-semibold">Train</span>: Fine‑tune a YOLO model on any version, then export for training or inference.</li>
+            </ol>
+            <div class="mt-4 flex justify-end">
+              <button
+                type="button"
+                class="rounded-lg bg-gradient-to-r from-primary-500 via-sky-400 to-accent-500 px-4 py-1.5 text-[11px] font-semibold text-slate-950 shadow-lg hover:brightness-110"
+                onclick="closeQuickTour()"
+              >
+                Got it
+              </button>
+            </div>
+          </div>
+        `;
+
+        document.body.appendChild(wrapper);
+      }
+
+      function closeQuickTour() {
+        const modal = document.getElementById('quick-tour-modal');
+        if (modal) {
+          modal.classList.add('hidden');
+        }
+      }
+    </script>
+  </body>
+</html>
+
+

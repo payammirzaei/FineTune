@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+
+{% block title %}Annotate · RoboFlowClone{% endblock %}
+
+{% block content %}
+  <div class="space-y-5">
+    <!-- Header -->
+    <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <div>
+        <div class="flex items-center gap-2 text-xs text-slate-400">
+          <span class="uppercase tracking-wide font-semibold">Annotate</span>
+          <span>·</span>
+          <span class="text-slate-500">{{ data.project.name }}</span>
+        </div>
+        <h1 class="text-2xl font-semibold tracking-tight">
+          Annotate
+        </h1>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <button
+          id="review-mode-button"
+          type="button"
+          onclick="toggleReviewMode()"
+          class="inline-flex items-center rounded-lg border border-white/10 bg-white/0 px-3 py-1.5 text-xs text-slate-200 hover:bg-white/5"
+        >
+          Enable Review Mode
+        </button>
+        <a
+          href="{{ url_for('main.project_dataset', project_id=data.project.id) }}"
+          class="inline-flex items-center rounded-lg bg-gradient-to-r from-primary-500 via-sky-400 to-accent-500 px-3 py-1.5 font-semibold text-slate-950 shadow-lg shadow-primary-900/40 hover:brightness-110"
+        >
+          + New Version
+        </a>
+      </div>
+    </div>
+
+    <!-- Columns -->
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <!-- Unassigned -->
+      <div class="flex flex-col rounded-2xl border border-white/10 bg-slate-950/50 p-3">
+        <div class="mb-2 flex items-center justify-between">
+          <div>
+            <h2 class="text-sm font-semibold text-slate-100">Unassigned</h2>
+            <p class="text-[11px] text-slate-400">
+              {{ data.unassigned.count }} Batches
+            </p>
+          </div>
+          <a
+            href="/projects/{{ data.project.id }}?tab=images"
+            class="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/0 px-2 py-0.5 text-[11px] text-slate-200 hover:bg-white/5"
+          >
+            ⬆ Upload More Images
+          </a>
+        </div>
+
+        <div class="mt-1 flex-1 space-y-2 overflow-y-auto">
+          {% for batch in data.unassigned.batches %}
+            <div class="rounded-xl border border-white/10 bg-slate-900/80 px-3 py-2 text-xs text-slate-200">
+              <p class="font-medium truncate">{{ batch.name }}</p>
+              <p class="mt-1 text-[11px] text-slate-400">
+                {{ batch.image_count }} Images
+              </p>
+            </div>
+          {% else %}
+            <div class="flex h-20 items-center justify-center text-[11px] text-slate-500">
+              No unassigned batches yet.
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Annotating -->
+      <div class="flex flex-col rounded-2xl border border-white/10 bg-slate-950/50 p-3">
+        <div class="mb-2 flex items-center justify-between">
+          <div>
+            <h2 class="text-sm font-semibold text-slate-100">Annotating</h2>
+            <p class="text-[11px] text-slate-400">
+              {{ data.annotating.count }} Jobs
+            </p>
+          </div>
+        </div>
+
+        <div class="mt-1 flex-1 space-y-2 overflow-y-auto">
+          {% for batch in data.annotating.batches %}
+            <div class="rounded-xl border border-white/10 bg-slate-900/80 px-3 py-2 text-xs text-slate-200">
+              <p class="font-medium truncate">{{ batch.name }}</p>
+              <p class="mt-1 text-[11px] text-slate-400">
+                Labeler: {{ batch.labeler }} · {{ batch.image_count }} Images
+              </p>
+            </div>
+          {% else %}
+            <div class="flex h-20 items-center justify-center text-[11px] text-slate-500">
+              No active annotation jobs.
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Dataset -->
+      <div class="flex flex-col rounded-2xl border border-white/10 bg-slate-950/50 p-3">
+        <div class="mb-2 flex items-center justify-between">
+          <div>
+            <h2 class="text-sm font-semibold text-slate-100">Dataset</h2>
+            <p class="text-[11px] text-slate-400">
+              {{ data.dataset.count }} Jobs · {{ data.dataset.total_images }} Images
+            </p>
+          </div>
+          <a
+            href="{{ url_for('main.project_dataset', project_id=data.project.id) }}"
+            class="inline-flex items-center rounded-full border border-white/10 bg-white/0 px-2 py-0.5 text-[11px] text-slate-200 hover:bg-white/5"
+          >
+            See all images
+          </a>
+        </div>
+
+        <div class="mt-1 flex-1 space-y-2 overflow-y-auto">
+          {% for batch in data.dataset.batches %}
+            <div class="rounded-xl border border-white/10 bg-slate-900/80 px-3 py-2 text-xs text-slate-200">
+              <p class="font-medium truncate">{{ batch.name }}</p>
+              <p class="mt-1 text-[11px] text-slate-400">
+                Labeler: {{ batch.labeler }} · {{ batch.image_count }} Images
+              </p>
+            </div>
+          {% else %}
+            <div class="flex h-20 items-center justify-center text-[11px] text-slate-500">
+              No completed batches yet.
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let reviewModeEnabled = false;
+
+    function toggleReviewMode() {
+      reviewModeEnabled = !reviewModeEnabled;
+      const btn = document.getElementById('review-mode-button');
+      if (!btn) return;
+
+      if (reviewModeEnabled) {
+        btn.textContent = 'Disable Review Mode';
+        btn.classList.remove('bg-white/0');
+        btn.classList.add('bg-emerald-500/15', 'border-emerald-400/60', 'text-emerald-100');
+        document.body.classList.add('review-mode');
+      } else {
+        btn.textContent = 'Enable Review Mode';
+        btn.classList.remove('bg-emerald-500/15', 'border-emerald-400/60', 'text-emerald-100');
+        btn.classList.add('bg-white/0');
+        document.body.classList.remove('review-mode');
+      }
+    }
+  </script>
+{% endblock %}
+

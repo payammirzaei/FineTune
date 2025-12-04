@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+
+{% block title %}Exports · RoboFlowClone{% endblock %}
+
+{% block content %}
+  <section class="space-y-4">
+    <div class="flex items-center justify-between">
+      <div>
+        <h1 class="text-2xl font-semibold tracking-tight">Exports</h1>
+        <p class="mt-1 text-sm text-slate-400">
+          All dataset exports generated from your projects.
+        </p>
+      </div>
+    </div>
+
+    <div class="rounded-2xl border border-white/10 bg-slate-950/40 overflow-hidden">
+      {% if exports and exports|length > 0 %}
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-900/70 border-b border-white/10 text-xs uppercase tracking-wide text-slate-400">
+            <tr>
+              <th class="px-4 py-3 text-left">Project</th>
+              <th class="px-4 py-3 text-left">Version</th>
+              <th class="px-4 py-3 text-left">Format</th>
+              <th class="px-4 py-3 text-left">Status</th>
+              <th class="px-4 py-3 text-left">Created</th>
+              <th class="px-4 py-3 text-right">Download</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-white/5">
+            {% for export in exports %}
+              <tr class="hover:bg-slate-900/40">
+                <td class="px-4 py-3">
+                  <a
+                    href="/projects/{{ export.project_id }}?tab=exports"
+                    class="text-primary-300 hover:text-primary-200 text-xs font-medium"
+                  >
+                    {{ export.project_name }}
+                  </a>
+                </td>
+                <td class="px-4 py-3 text-xs text-slate-200">
+                  {{ export.version_name }}
+                </td>
+                <td class="px-4 py-3 text-xs text-slate-200">
+                  {{ export.format|upper|replace('_', ' ') }}
+                </td>
+                <td class="px-4 py-3 text-xs">
+                  {% if export.status == 'completed' %}
+                    <span class="inline-flex items-center rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] text-emerald-200 border border-emerald-400/40">
+                      Completed
+                    </span>
+                  {% elif export.status == 'failed' %}
+                    <span class="inline-flex items-center rounded-full bg-red-500/15 px-2 py-0.5 text-[10px] text-red-200 border border-red-400/40">
+                      Failed
+                    </span>
+                  {% else %}
+                    <span class="inline-flex items-center rounded-full bg-slate-800/90 px-2 py-0.5 text-[10px] text-slate-200 border border-white/10">
+                      {{ export.status|capitalize }}
+                    </span>
+                  {% endif %}
+                </td>
+                <td class="px-4 py-3 text-xs text-slate-400">
+                  {{ export.created_at[:10] }}
+                </td>
+                <td class="px-4 py-3 text-right">
+                  {% if export.status == 'completed' and export.file_path %}
+                    <a
+                      href="/exports/{{ export.file_path|replace('\\', '/') }}"
+                      download
+                      class="inline-flex items-center rounded-full bg-white/95 px-3 py-1 text-[11px] font-semibold text-slate-900 hover:bg-white"
+                    >
+                      Download
+                    </a>
+                  {% else %}
+                    <span class="text-[11px] text-slate-500">Not available</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <div class="p-6 text-sm text-slate-400 text-center">
+          No exports generated yet. Create a dataset version and export it from a project.
+        </div>
+      {% endif %}
+    </div>
+  </section>
+{% endblock %}
+
+

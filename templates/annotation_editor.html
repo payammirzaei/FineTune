@@ -1,0 +1,1257 @@
+{% extends "base.html" %}
+
+{% block title %}Annotate · {{ image.original_filename }} · {{ project.name }}{% endblock %}
+
+{% block content %}
+  <div class="flex flex-col gap-4">
+    <div class="flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <a
+          href="/projects/{{ project.id }}?tab=annotation"
+          class="inline-flex items-center rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-slate-100 hover:bg-white/10"
+        >
+          ← Back to Annotation studio
+        </a>
+        <div>
+          <h1 class="text-xl font-semibold">{{ image.original_filename }}</h1>
+          <p class="text-xs text-slate-400">Project: {{ project.name }}</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <!-- Dataset Split Selector -->
+        <div class="flex items-center gap-2 rounded-lg border border-white/10 bg-slate-900/60 px-3 py-1.5">
+          <span class="text-xs text-slate-400">Split:</span>
+          <select
+            id="image-split-selector"
+            onchange="updateImageSplit(this.value)"
+            class="text-xs font-medium bg-transparent border-none text-slate-100 focus:outline-none cursor-pointer"
+          >
+            <option value="train" {% if image_split == 'train' %}selected{% endif %}>Train</option>
+            <option value="val" {% if image_split == 'val' %}selected{% endif %}>Val</option>
+            <option value="test" {% if image_split == 'test' %}selected{% endif %}>Test</option>
+          </select>
+        </div>
+        {% if project.models and project.models|length > 0 %}
+        <button
+          id="auto-annotate-button"
+          onclick="runAutoAnnotate()"
+          class="inline-flex items-center rounded-lg border border-primary-500/40 bg-primary-500/10 px-3 py-2 text-xs font-medium text-primary-100 hover:bg-primary-500/20"
+        >
+          ⚙️ Auto annotate with model
+        </button>
+        {% endif %}
+        <button
+          onclick="openAugmentationModal()"
+          class="inline-flex items-center rounded-lg border border-accent-500/40 bg-accent-500/15 px-3 py-2 text-xs font-medium text-emerald-50 hover:bg-accent-500/25"
+        >
+          🔄 Augment image
+        </button>
+        <button
+          onclick="saveAnnotations()"
+          class="inline-flex items-center rounded-lg bg-gradient-to-r from-primary-500 via-sky-400 to-accent-500 px-4 py-2 text-sm font-semibold text-slate-950 shadow-lg hover:brightness-110"
+        >
+          Save annotations
+        </button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-4 gap-4">
+      <!-- Canvas area -->
+      <div class="lg:col-span-3 rounded-2xl border border-white/10 bg-slate-950/40 p-4">
+        <div class="relative bg-slate-900 rounded-lg overflow-hidden" style="aspect-ratio: 16/9;">
+          <canvas
+            id="annotation-canvas"
+            class="w-full h-full cursor-crosshair"
+            style="display: block;"
+          ></canvas>
+          <div
+            id="canvas-overlay"
+            class="absolute inset-0 pointer-events-none"
+          ></div>
+        </div>
+        <div class="mt-3 flex items-center gap-2 text-xs text-slate-400">
+          <span>Draw boxes by clicking and dragging</span>
+          <span>•</span>
+          <span>Click box to select, drag corners/edges to resize</span>
+          <span>•</span>
+          <span>Right-click to delete</span>
+        </div>
+      </div>
+
+      <!-- Sidebar: Classes and annotations -->
+      <div class="space-y-4">
+        <!-- Classes -->
+        <div class="rounded-xl border border-white/10 bg-slate-950/40 p-4">
+          <div class="flex items-center justify-between mb-3">
+            <p class="text-xs font-semibold text-slate-100">Classes</p>
+            <button
+              onclick="openAddClassModal()"
+              class="text-xs text-primary-400 hover:text-primary-300"
+            >
+              + Add
+            </button>
+          </div>
+          <div id="classes-list" class="space-y-2">
+            {% for class_item in classes %}
+              <div
+                class="class-item flex items-center gap-2 p-2 rounded-lg border border-white/10 bg-slate-900/60 hover:bg-slate-800/60 transition group"
+                data-class-id="{{ class_item.id }}"
+                data-class-name="{{ class_item.name }}"
+                data-class-color="{{ class_item.color }}"
+              >
+                <div
+                  class="w-4 h-4 rounded border border-white/20 flex-shrink-0"
+                  style="background-color: {{ class_item.color }};"
+                ></div>
+                <span 
+                  class="text-xs text-slate-200 flex-1 cursor-pointer"
+                  onclick="selectClass({{ class_item.id }}, '{{ class_item.name }}', '{{ class_item.color }}')"
+                >{{ class_item.name }}</span>
+                {% if class_item.id == selected_class_id %}
+                  <span class="text-[10px] text-primary-400">✓</span>
+                {% endif %}
+                <button
+                  onclick="event.stopPropagation(); deleteClass({{ class_item.id }}, '{{ class_item.name }}')"
+                  class="text-xs text-red-400 hover:text-red-300 opacity-0 group-hover:opacity-100 transition-opacity"
+                  title="Delete class"
+                >
+                  ×
+                </button>
+              </div>
+            {% endfor %}
+            {% if classes|length == 0 %}
+              <p class="text-xs text-slate-500 text-center py-4">No classes yet. Add one to start annotating.</p>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- Current annotations -->
+        <div class="rounded-xl border border-white/10 bg-slate-950/40 p-4">
+          <p class="text-xs font-semibold text-slate-100 mb-3">Annotations</p>
+          <div id="annotations-list" class="space-y-2 max-h-64 overflow-y-auto">
+            {% for ann in annotations %}
+              <div
+                class="annotation-item flex items-center justify-between p-2 rounded-lg border border-white/10 bg-slate-900/60"
+                data-annotation-id="{{ ann.id }}"
+              >
+                <div class="flex items-center gap-2 flex-1">
+                  <div
+                    class="w-3 h-3 rounded border border-white/20"
+                    style="background-color: {{ ann.class_name }};"
+                  ></div>
+                  <span class="text-xs text-slate-200">{{ ann.class_name }}</span>
+                </div>
+                <button
+                  onclick="editAnnotation({{ ann.id }})"
+                  class="text-xs text-primary-400 hover:text-primary-300"
+                  title="Edit annotation"
+                >
+                  ✏️
+                </button>
+                <button
+                  onclick="deleteAnnotation({{ ann.id }})"
+                  class="text-xs text-red-400 hover:text-red-300"
+                  title="Delete annotation"
+                >
+                  ×
+                </button>
+              </div>
+            {% endfor %}
+            {% if annotations|length == 0 %}
+              <p class="text-xs text-slate-500 text-center py-4">No annotations yet</p>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Augmentation modal -->
+  <div id="augmentation-modal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center">
+    <div class="bg-slate-900 rounded-2xl border border-white/10 p-6 max-w-md w-full mx-4">
+      <h2 class="text-lg font-semibold mb-4">Augment Image</h2>
+      <p class="text-xs text-slate-400 mb-4">Create an augmented copy of this image for annotation</p>
+      <div class="space-y-4">
+        <div>
+          <label class="block text-xs text-slate-400 mb-2">Rotation (degrees)</label>
+          <div class="flex items-center gap-3">
+            <input
+              type="range"
+              id="aug-rotation"
+              min="-180"
+              max="180"
+              value="0"
+              class="flex-1"
+            />
+            <span id="rotation-value" class="text-xs text-slate-300 w-12 text-right">0°</span>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-2">Brightness</label>
+          <div class="flex items-center gap-3">
+            <input
+              type="range"
+              id="aug-brightness"
+              min="0.3"
+              max="2.0"
+              step="0.1"
+              value="1.0"
+              class="flex-1"
+            />
+            <span id="brightness-value" class="text-xs text-slate-300 w-12 text-right">1.0x</span>
+          </div>
+        </div>
+        <div>
+          <label class="flex items-center gap-2 text-xs text-slate-400">
+            <input
+              type="checkbox"
+              id="aug-flip"
+              class="rounded border-white/20"
+            />
+            Horizontal flip
+          </label>
+        </div>
+        <div class="flex gap-2">
+          <button
+            onclick="closeAugmentationModal()"
+            class="flex-1 rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium text-slate-100 hover:bg-white/10"
+          >
+            Cancel
+          </button>
+          <button
+            onclick="applyAugmentation()"
+            class="flex-1 rounded-lg bg-gradient-to-r from-primary-500 via-sky-400 to-accent-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:brightness-110"
+          >
+            Create augmented copy
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit annotation modal -->
+  <div id="edit-annotation-modal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center">
+    <div class="bg-slate-900 rounded-2xl border border-white/10 p-6 max-w-md w-full mx-4">
+      <h2 class="text-lg font-semibold mb-4">Edit Annotation</h2>
+      <div class="space-y-4">
+        <div>
+          <label class="block text-xs text-slate-400 mb-2">Class</label>
+          <select
+            id="edit-annotation-class"
+            class="w-full rounded-lg border border-white/10 bg-slate-800 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-primary-500"
+          >
+            {% for class_item in classes %}
+              <option value="{{ class_item.id }}">{{ class_item.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="flex gap-2">
+          <button
+            onclick="closeEditAnnotationModal()"
+            class="flex-1 rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium text-slate-100 hover:bg-white/10"
+          >
+            Cancel
+          </button>
+          <button
+            onclick="saveAnnotationEdit()"
+            class="flex-1 rounded-lg bg-gradient-to-r from-primary-500 via-sky-400 to-accent-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:brightness-110"
+          >
+            Save
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add class modal -->
+  <div id="add-class-modal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center">
+    <div class="bg-slate-900 rounded-2xl border border-white/10 p-6 max-w-md w-full mx-4">
+      <h2 class="text-lg font-semibold mb-4">Add Class</h2>
+      <div class="space-y-4">
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Class name</label>
+          <input
+            type="text"
+            id="new-class-name"
+            class="w-full rounded-lg border border-white/10 bg-slate-800 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-primary-500"
+            placeholder="e.g., car, person, bicycle"
+          />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Color</label>
+          <input
+            type="color"
+            id="new-class-color"
+            value="#3b82f6"
+            class="w-full h-10 rounded-lg border border-white/10"
+          />
+        </div>
+        <div class="flex gap-2">
+          <button
+            onclick="closeAddClassModal()"
+            class="flex-1 rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium text-slate-100 hover:bg-white/10"
+          >
+            Cancel
+          </button>
+          <button
+            onclick="addClass()"
+            class="flex-1 rounded-lg bg-gradient-to-r from-primary-500 via-sky-400 to-accent-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:brightness-110"
+          >
+            Add
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const projectId = {{ project.id }};
+    const imageId = {{ image.id }};
+    const imageWidth = {{ image.width or 800 }};
+    const imageHeight = {{ image.height or 600 }};
+    const imageUrl = '{{ image_url }}';
+    let currentSplit = '{{ image_split }}';
+    
+    const canvas = document.getElementById('annotation-canvas');
+    const ctx = canvas.getContext('2d');
+    let img = new Image();
+    let scale = 1;
+    let offsetX = 0;
+    let offsetY = 0;
+    
+    let selectedClassId = null;
+    let selectedClassName = null;
+    let selectedClassColor = null;
+    let isDrawing = false;
+    let startX = 0;
+    let startY = 0;
+    let currentBox = null;
+    let editingBoxId = null;
+    let resizingHandle = null; // 'nw', 'ne', 'sw', 'se', 'n', 's', 'e', 'w', or null
+    let resizeStartBox = null; // Store original box state when starting resize
+    let annotations = {{ annotations | tojson }};
+    let boxes = [];
+    
+    const HANDLE_SIZE = 8;
+
+    // Load image
+    img.onload = function() {
+      // Calculate scale to fit canvas
+      const canvasAspect = canvas.parentElement.clientWidth / canvas.parentElement.clientHeight;
+      const imgAspect = img.width / img.height;
+      
+      if (imgAspect > canvasAspect) {
+        scale = canvas.parentElement.clientWidth / img.width;
+      } else {
+        scale = canvas.parentElement.clientHeight / img.height;
+      }
+      
+      canvas.width = img.width * scale;
+      canvas.height = img.height * scale;
+      offsetX = (canvas.parentElement.clientWidth - canvas.width) / 2;
+      offsetY = (canvas.parentElement.clientHeight - canvas.height) / 2;
+      
+      canvas.style.width = canvas.width + 'px';
+      canvas.style.height = canvas.height + 'px';
+      canvas.style.left = offsetX + 'px';
+      canvas.style.top = offsetY + 'px';
+      
+      draw();
+    };
+    
+    img.src = imageUrl;
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      
+      // Draw existing boxes
+      boxes.forEach((box, index) => {
+        const x = box.x_center * canvas.width - (box.width * canvas.width) / 2;
+        const y = box.y_center * canvas.height - (box.height * canvas.height) / 2;
+        const w = box.width * canvas.width;
+        const h = box.height * canvas.height;
+        
+        ctx.strokeStyle = box.color || '#3b82f6';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x, y, w, h);
+        
+        // Label
+        if (box.class_name) {
+          ctx.fillStyle = box.color || '#3b82f6';
+          ctx.fillRect(x, y - 16, Math.min(w, ctx.measureText(box.class_name).width + 8), 16);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '12px sans-serif';
+          ctx.fillText(box.class_name, x + 4, y - 4);
+        }
+        
+        // Highlight if editing and draw resize handles
+        if (editingBoxId === box.id) {
+          ctx.strokeStyle = '#ffff00';
+          ctx.lineWidth = 3;
+          ctx.strokeRect(x - 2, y - 2, w + 4, h + 4);
+          
+          // Draw resize handles (corners and edges)
+          ctx.fillStyle = '#ffff00';
+          ctx.strokeStyle = '#000000';
+          ctx.lineWidth = 1;
+          
+          // Corner handles
+          const corners = [
+            {x: x, y: y},           // NW
+            {x: x + w, y: y},       // NE
+            {x: x, y: y + h},       // SW
+            {x: x + w, y: y + h},   // SE
+          ];
+          
+          corners.forEach(corner => {
+            ctx.beginPath();
+            ctx.arc(corner.x, corner.y, HANDLE_SIZE / 2, 0, 2 * Math.PI);
+            ctx.fill();
+            ctx.stroke();
+          });
+          
+          // Edge handles (middle of each edge)
+          const edges = [
+            {x: x + w / 2, y: y},       // N
+            {x: x + w / 2, y: y + h},   // S
+            {x: x, y: y + h / 2},       // W
+            {x: x + w, y: y + h / 2},   // E
+          ];
+          
+          edges.forEach(edge => {
+            ctx.beginPath();
+            ctx.arc(edge.x, edge.y, HANDLE_SIZE / 2, 0, 2 * Math.PI);
+            ctx.fill();
+            ctx.stroke();
+          });
+        }
+      });
+      
+      // Draw current box being drawn
+      if (currentBox && selectedClassId) {
+        const x = Math.min(startX, currentBox.x);
+        const y = Math.min(startY, currentBox.y);
+        const w = Math.abs(currentBox.x - startX);
+        const h = Math.abs(currentBox.y - startY);
+        
+        ctx.strokeStyle = selectedClassColor || '#3b82f6';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x, y, w, h);
+      }
+    }
+
+    // Helper function to get handle at position
+    function getHandleAt(x, y, box) {
+      const boxX = box.x_center * canvas.width - (box.width * canvas.width) / 2;
+      const boxY = box.y_center * canvas.height - (box.height * canvas.height) / 2;
+      const boxW = box.width * canvas.width;
+      const boxH = box.height * canvas.height;
+      
+      const handleRadius = HANDLE_SIZE / 2;
+      const threshold = handleRadius + 2; // Slightly larger hit area
+      
+      // Check corners
+      const corners = [
+        {x: boxX, y: boxY, handle: 'nw'},
+        {x: boxX + boxW, y: boxY, handle: 'ne'},
+        {x: boxX, y: boxY + boxH, handle: 'sw'},
+        {x: boxX + boxW, y: boxY + boxH, handle: 'se'},
+      ];
+      
+      for (const corner of corners) {
+        const dist = Math.sqrt((x - corner.x) ** 2 + (y - corner.y) ** 2);
+        if (dist <= threshold) {
+          return corner.handle;
+        }
+      }
+      
+      // Check edges
+      const edges = [
+        {x: boxX + boxW / 2, y: boxY, handle: 'n'},
+        {x: boxX + boxW / 2, y: boxY + boxH, handle: 's'},
+        {x: boxX, y: boxY + boxH / 2, handle: 'w'},
+        {x: boxX + boxW, y: boxY + boxH / 2, handle: 'e'},
+      ];
+      
+      for (const edge of edges) {
+        const dist = Math.sqrt((x - edge.x) ** 2 + (y - edge.y) ** 2);
+        if (dist <= threshold) {
+          return edge.handle;
+        }
+      }
+      
+      return null;
+    }
+    
+    // Mouse events
+    canvas.addEventListener('mousedown', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      
+      // If we're editing a box, check for resize handles first
+      if (editingBoxId) {
+        const editingBox = boxes.find(b => b.id === editingBoxId);
+        if (editingBox) {
+          const handle = getHandleAt(x, y, editingBox);
+          if (handle) {
+            resizingHandle = handle;
+            resizeStartBox = {
+              x_center: editingBox.x_center,
+              y_center: editingBox.y_center,
+              width: editingBox.width,
+              height: editingBox.height,
+            };
+            startX = x;
+            startY = y;
+            canvas.style.cursor = 'crosshair';
+            return;
+          }
+        }
+      }
+      
+      // Check if clicking on an existing box (for selecting/editing)
+      let clickedBox = null;
+      for (let i = boxes.length - 1; i >= 0; i--) {
+        const box = boxes[i];
+        const boxX = box.x_center * canvas.width - (box.width * canvas.width) / 2;
+        const boxY = box.y_center * canvas.height - (box.height * canvas.height) / 2;
+        const boxW = box.width * canvas.width;
+        const boxH = box.height * canvas.height;
+        
+        if (x >= boxX && x <= boxX + boxW && y >= boxY && y <= boxY + boxH) {
+          clickedBox = box;
+          break;
+        }
+      }
+      
+      if (clickedBox) {
+        // Select the box for editing
+        editingBoxId = clickedBox.id;
+        resizingHandle = null;
+        draw();
+        return;
+      }
+      
+      // Drawing mode: create new box
+      if (!selectedClassId) {
+        window.showToast?.('Please select a class first', 'warning');
+        return;
+      }
+      
+      startX = x;
+      startY = y;
+      isDrawing = true;
+      editingBoxId = null;
+      resizingHandle = null;
+    });
+
+    canvas.addEventListener('mousemove', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      
+      // Update cursor based on what we're hovering over
+      if (editingBoxId) {
+        const editingBox = boxes.find(b => b.id === editingBoxId);
+        if (editingBox) {
+          const handle = getHandleAt(x, y, editingBox);
+          if (handle) {
+            // Set cursor based on handle type
+            const cursorMap = {
+              'nw': 'nw-resize', 'ne': 'ne-resize', 'sw': 'sw-resize', 'se': 'se-resize',
+              'n': 'n-resize', 's': 's-resize', 'e': 'e-resize', 'w': 'w-resize',
+            };
+            canvas.style.cursor = cursorMap[handle] || 'default';
+          } else {
+            canvas.style.cursor = 'default';
+          }
+        }
+      } else {
+        canvas.style.cursor = 'crosshair';
+      }
+      
+      // Handle resizing
+      if (resizingHandle && editingBoxId && resizeStartBox) {
+        const editingBox = boxes.find(b => b.id === editingBoxId);
+        if (editingBox) {
+          const deltaX = (x - startX) / canvas.width;
+          const deltaY = (y - startY) / canvas.height;
+          
+          let newX = resizeStartBox.x_center;
+          let newY = resizeStartBox.y_center;
+          let newW = resizeStartBox.width;
+          let newH = resizeStartBox.height;
+          
+          // Adjust based on which handle is being dragged
+          // Note: dragging "n" or "w" should move the top/left edge in the drag direction
+          // and shrink/grow the box accordingly.
+          if (resizingHandle.includes('n')) {
+            newY += deltaY / 2;
+            newH -= deltaY;
+          }
+          if (resizingHandle.includes('s')) {
+            newY += deltaY / 2;
+            newH += deltaY;
+          }
+          if (resizingHandle.includes('w')) {
+            newX += deltaX / 2;
+            newW -= deltaX;
+          }
+          if (resizingHandle.includes('e')) {
+            newX += deltaX / 2;
+            newW += deltaX;
+          }
+          
+          // Clamp values to valid ranges
+          newW = Math.max(0.01, Math.min(1.0, newW));
+          newH = Math.max(0.01, Math.min(1.0, newH));
+          newX = Math.max(newW / 2, Math.min(1 - newW / 2, newX));
+          newY = Math.max(newH / 2, Math.min(1 - newH / 2, newY));
+          
+          editingBox.x_center = newX;
+          editingBox.y_center = newY;
+          editingBox.width = newW;
+          editingBox.height = newH;
+          
+          draw();
+        }
+        return;
+      }
+      
+      // Handle drawing new box
+      if (!isDrawing) return;
+      
+      currentBox = {
+        x: e.clientX - rect.left,
+        y: e.clientY - rect.top,
+      };
+      draw();
+    });
+
+    canvas.addEventListener('mouseup', (e) => {
+      // Handle resize end
+      if (resizingHandle && editingBoxId) {
+        const editingBox = boxes.find(b => b.id === editingBoxId);
+        if (editingBox) {
+          // Save updated annotation to database
+          updateAnnotation(editingBox.id, editingBox.x_center, editingBox.y_center, editingBox.width, editingBox.height);
+        }
+        resizingHandle = null;
+        resizeStartBox = null;
+        return;
+      }
+      
+      // Handle drawing new box
+      if (!isDrawing) return;
+      isDrawing = false;
+      
+      if (!currentBox) return;
+      
+      const rect = canvas.getBoundingClientRect();
+      const endX = e.clientX - rect.left;
+      const endY = e.clientY - rect.top;
+      
+      const x = Math.min(startX, endX);
+      const y = Math.min(startY, endY);
+      const w = Math.abs(endX - startX);
+      const h = Math.abs(endY - startY);
+      
+      if (w < 5 || h < 5) {
+        currentBox = null;
+        draw();
+        return; // Too small, ignore
+      }
+      
+      // Convert to normalized YOLO format
+      const x_center = (x + w / 2) / canvas.width;
+      const y_center = (y + h / 2) / canvas.height;
+      const width = w / canvas.width;
+      const height = h / canvas.height;
+      
+      // Create annotation
+      createAnnotation(selectedClassId, x_center, y_center, width, height);
+      
+      currentBox = null;
+    });
+
+    canvas.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      // Find box under cursor and delete it
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      
+      // Check if click is on a box
+      for (let i = boxes.length - 1; i >= 0; i--) {
+        const box = boxes[i];
+        const boxX = box.x_center * canvas.width - (box.width * canvas.width) / 2;
+        const boxY = box.y_center * canvas.height - (box.height * canvas.height) / 2;
+        const boxW = box.width * canvas.width;
+        const boxH = box.height * canvas.height;
+        
+        if (x >= boxX && x <= boxX + boxW && y >= boxY && y <= boxY + boxH) {
+          deleteAnnotation(box.id);
+          break;
+        }
+      }
+    });
+
+    function selectClass(classId, className, classColor) {
+      selectedClassId = classId;
+      selectedClassName = className;
+      selectedClassColor = classColor;
+      
+      // Update UI
+      document.querySelectorAll('.class-item').forEach(item => {
+        item.classList.remove('border-primary-500', 'bg-primary-900/20');
+      });
+      document.querySelector(`[data-class-id="${classId}"]`).classList.add('border-primary-500', 'bg-primary-900/20');
+    }
+
+    async function createAnnotation(classLabelId, x_center, y_center, width, height) {
+      try {
+        const response = await fetch(`/projects/${projectId}/images/${imageId}/annotations`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            class_label_id: classLabelId,
+            x_center,
+            y_center,
+            width,
+            height,
+          }),
+        });
+        
+        const data = await response.json();
+        if (data.success) {
+          // Add to boxes array
+          boxes.push({
+            id: data.annotation.id,
+            class_label_id: classLabelId,
+            class_name: selectedClassName,
+            color: selectedClassColor,
+            x_center,
+            y_center,
+            width,
+            height,
+          });
+          
+          // Update annotations list
+          updateAnnotationsList();
+          draw();
+        } else {
+          window.showToast?.('Failed to create annotation: ' + (data.error || 'Unknown error'), 'error');
+        }
+      } catch (error) {
+        console.error('Error creating annotation:', error);
+        window.showToast?.('Failed to create annotation', 'error');
+      }
+    }
+    
+    function updateAnnotationsList() {
+      const list = document.getElementById('annotations-list');
+      if (boxes.length === 0) {
+        list.innerHTML = '<p class="text-xs text-slate-500 text-center py-4">No annotations yet</p>';
+        return;
+      }
+      
+      list.innerHTML = boxes.map(box => {
+        const classItem = document.querySelector(`[data-class-id="${box.class_label_id}"]`);
+        const color = classItem ? classItem.getAttribute('data-class-color') : box.color || '#3b82f6';
+        const className = classItem ? classItem.getAttribute('data-class-name') : box.class_name;
+        
+        return `
+          <div class="annotation-item flex items-center justify-between p-2 rounded-lg border border-white/10 bg-slate-900/60">
+            <div class="flex items-center gap-2 flex-1">
+              <div class="w-3 h-3 rounded border border-white/20" style="background-color: ${color};"></div>
+              <span class="text-xs text-slate-200">${className}</span>
+            </div>
+            <button onclick="editAnnotation(${box.id})" class="text-xs text-primary-400 hover:text-primary-300" title="Edit annotation">✏️</button>
+            <button onclick="deleteAnnotation(${box.id})" class="text-xs text-red-400 hover:text-red-300" title="Delete annotation">×</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function updateAnnotation(annotationId, x_center, y_center, width, height) {
+      try {
+        const response = await fetch(`/projects/${projectId}/annotations/${annotationId}`, {
+          method: 'PUT',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            x_center,
+            y_center,
+            width,
+            height,
+          }),
+        });
+        
+        const data = await response.json();
+        if (!data.success) {
+          console.error('Failed to update annotation:', data.error);
+        }
+      } catch (error) {
+        console.error('Error updating annotation:', error);
+      }
+    }
+
+    async function deleteAnnotation(annotationId) {
+      if (!confirm('Delete this annotation?')) return;
+      
+      try {
+        const response = await fetch(`/projects/${projectId}/annotations/${annotationId}`, {
+          method: 'DELETE',
+        });
+        
+        const data = await response.json();
+        if (data.success) {
+          boxes = boxes.filter(b => b.id !== annotationId);
+          if (editingBoxId === annotationId) {
+            editingBoxId = null;
+          }
+          updateAnnotationsList();
+          draw();
+        } else {
+          window.showToast?.('Failed to delete annotation', 'error');
+        }
+      } catch (error) {
+        console.error('Error deleting annotation:', error);
+        window.showToast?.('Failed to delete annotation', 'error');
+      }
+    }
+
+
+    // Initialize boxes from existing annotations
+    const classColorMap = {};
+    {% for class_item in classes %}
+      classColorMap[{{ class_item.id }}] = '{{ class_item.color }}';
+    {% endfor %}
+    
+    annotations.forEach(ann => {
+      boxes.push({
+        id: ann.id,
+        class_label_id: ann.class_label_id,
+        class_name: ann.class_name,
+        color: classColorMap[ann.class_label_id] || '#3b82f6',
+        x_center: ann.x_center,
+        y_center: ann.y_center,
+        width: ann.width,
+        height: ann.height,
+      });
+    });
+
+    // Class management
+    function openAddClassModal() {
+      document.getElementById('add-class-modal').classList.remove('hidden');
+    }
+
+    function closeAddClassModal() {
+      document.getElementById('add-class-modal').classList.add('hidden');
+    }
+
+    async function addClass() {
+      const name = document.getElementById('new-class-name').value.trim();
+      const color = document.getElementById('new-class-color').value;
+      
+      if (!name) {
+        window.showToast?.('Class name is required', 'warning');
+        return;
+      }
+      
+      try {
+        const response = await fetch(`/projects/${projectId}/classes`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({name, color}),
+        });
+        
+        const data = await response.json();
+        if (data.success) {
+          // Add to classes list
+          const classesList = document.getElementById('classes-list');
+          const classDiv = document.createElement('div');
+          classDiv.className = 'class-item flex items-center gap-2 p-2 rounded-lg border border-white/10 bg-slate-900/60 hover:bg-slate-800/60 transition group';
+          classDiv.setAttribute('data-class-id', data.class.id);
+          classDiv.setAttribute('data-class-name', data.class.name);
+          classDiv.setAttribute('data-class-color', data.class.color);
+          classDiv.innerHTML = `
+            <div class="w-4 h-4 rounded border border-white/20 flex-shrink-0" style="background-color: ${data.class.color};"></div>
+            <span class="text-xs text-slate-200 flex-1 cursor-pointer" onclick="selectClass(${data.class.id}, '${data.class.name}', '${data.class.color}')">${data.class.name}</span>
+            <button
+              onclick="event.stopPropagation(); deleteClass(${data.class.id}, '${data.class.name}')"
+              class="text-xs text-red-400 hover:text-red-300 opacity-0 group-hover:opacity-100 transition-opacity"
+              title="Delete class"
+            >
+              ×
+            </button>
+          `;
+          classesList.appendChild(classDiv);
+          
+          closeAddClassModal();
+          document.getElementById('new-class-name').value = '';
+        } else {
+          window.showToast?.('Failed to add class: ' + (data.error || 'Unknown error'), 'error');
+        }
+      } catch (error) {
+        console.error('Error adding class:', error);
+        window.showToast?.('Failed to add class', 'error');
+      }
+    }
+
+    async function deleteClass(classId, className) {
+      if (!confirm(`Delete class "${className}"? This will also delete all annotations using this class.`)) {
+        return;
+      }
+      
+      try {
+        const response = await fetch(`/projects/${projectId}/classes/${classId}`, {
+          method: 'DELETE',
+        });
+        
+        const data = await response.json();
+        if (data.success) {
+          // Remove from UI
+          const classItem = document.querySelector(`[data-class-id="${classId}"]`);
+          if (classItem) {
+            classItem.remove();
+          }
+          
+          // Remove from classColorMap
+          delete classColorMap[classId];
+          
+          // Remove annotations using this class from boxes array
+          const annotationsToRemove = boxes.filter(b => b.class_label_id === classId);
+          annotationsToRemove.forEach(ann => {
+            const index = boxes.findIndex(b => b.id === ann.id);
+            if (index > -1) {
+              boxes.splice(index, 1);
+            }
+          });
+          
+          // If this was the selected class, clear selection
+          if (selectedClassId === classId) {
+            selectedClassId = null;
+            selectedClassName = null;
+            selectedClassColor = null;
+          }
+          
+          // Update UI
+          updateAnnotationsList();
+          draw();
+          
+          // Show "No classes yet" message if no classes remain
+          const classesList = document.getElementById('classes-list');
+          if (classesList.children.length === 0) {
+            classesList.innerHTML = '<p class="text-xs text-slate-500 text-center py-4">No classes yet. Add one to start annotating.</p>';
+          }
+          
+          // Show success message
+          let msg = `Class "${className}" deleted`;
+          if (data.deleted_annotations > 0) {
+            msg += ` (${data.deleted_annotations} annotation${data.deleted_annotations !== 1 ? 's' : ''} removed)`;
+          }
+          window.showToast?.(msg, 'success');
+        } else {
+          window.showToast?.('Failed to delete class: ' + (data.error || 'Unknown error'), 'error');
+        }
+      } catch (error) {
+        console.error('Error deleting class:', error);
+        window.showToast?.('Failed to delete class', 'error');
+      }
+    }
+
+    function saveAnnotations() {
+      window.showToast?.('Annotations are saved automatically as you create them!', 'info');
+    }
+    
+    // Augmentation functions
+    function openAugmentationModal() {
+      document.getElementById('augmentation-modal').classList.remove('hidden');
+      document.getElementById('aug-rotation').addEventListener('input', (e) => {
+        document.getElementById('rotation-value').textContent = e.target.value + '°';
+      });
+      document.getElementById('aug-brightness').addEventListener('input', (e) => {
+        document.getElementById('brightness-value').textContent = parseFloat(e.target.value).toFixed(1) + 'x';
+      });
+    }
+    
+    function closeAugmentationModal() {
+      document.getElementById('augmentation-modal').classList.add('hidden');
+    }
+    
+    async function applyAugmentation() {
+      const rotation = parseInt(document.getElementById('aug-rotation').value);
+      const brightness = parseFloat(document.getElementById('aug-brightness').value);
+      const flip = document.getElementById('aug-flip').checked;
+      
+      try {
+        const response = await fetch(`/projects/${projectId}/images/${imageId}/augment`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            rotation,
+            brightness,
+            horizontal_flip: flip,
+          }),
+        });
+        
+        const data = await response.json();
+        if (data.success) {
+          window.showToast?.('Augmented image created! Redirecting...', 'success');
+          window.location.href = `/projects/${projectId}/images/${data.image.id}/annotate`;
+        } else {
+          window.showToast?.('Failed: ' + (data.error || 'Unknown error'), 'error');
+        }
+      } catch (error) {
+        console.error('Augmentation error:', error);
+        window.showToast?.('Failed to create augmented image', 'error');
+      }
+    }
+    
+    // Edit annotation functions
+    let editingAnnotationId = null;
+    
+    function editAnnotation(annotationId) {
+      editingAnnotationId = annotationId;
+      const box = boxes.find(b => b.id === annotationId);
+      if (!box) return;
+      
+      // Find the class select and set it
+      const classSelect = document.getElementById('edit-annotation-class');
+      classSelect.value = box.class_label_id;
+      
+      // Highlight the box
+      editingBoxId = annotationId;
+      draw();
+      
+      // Show modal
+      document.getElementById('edit-annotation-modal').classList.remove('hidden');
+    }
+    
+    function closeEditAnnotationModal() {
+      document.getElementById('edit-annotation-modal').classList.add('hidden');
+      editingBoxId = null;
+      editingAnnotationId = null;
+      draw();
+    }
+    
+    async function saveAnnotationEdit() {
+      if (!editingAnnotationId) return;
+      
+      const newClassId = parseInt(document.getElementById('edit-annotation-class').value);
+      const box = boxes.find(b => b.id === editingAnnotationId);
+      if (!box) return;
+      
+      // Find the new class info
+      const newClass = document.querySelector(`[data-class-id="${newClassId}"]`);
+      if (!newClass) return;
+      
+      try {
+        // Delete old annotation
+        await fetch(`/projects/${projectId}/annotations/${editingAnnotationId}`, {
+          method: 'DELETE',
+        });
+        
+        // Create new annotation with updated class
+        const response = await fetch(`/projects/${projectId}/images/${imageId}/annotations`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            class_label_id: newClassId,
+            x_center: box.x_center,
+            y_center: box.y_center,
+            width: box.width,
+            height: box.height,
+          }),
+        });
+        
+        const data = await response.json();
+        if (data.success) {
+          // Update box
+          box.id = data.annotation.id;
+          box.class_label_id = newClassId;
+          box.class_name = newClass.getAttribute('data-class-name');
+          box.color = newClass.getAttribute('data-class-color');
+          
+          updateAnnotationsList();
+          closeEditAnnotationModal();
+          draw();
+          window.showToast?.('Annotation updated successfully!', 'success');
+        } else {
+          window.showToast?.('Failed to update annotation', 'error');
+        }
+      } catch (error) {
+        console.error('Error updating annotation:', error);
+        window.showToast?.('Failed to update annotation', 'error');
+      }
+    }
+
+    // Update image split (train/val/test)
+    async function updateImageSplit(split) {
+      try {
+        const response = await fetch(`/projects/${projectId}/images/${imageId}/split`, {
+          method: 'PUT',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({split}),
+        });
+        
+        const data = await response.json();
+        if (data.success) {
+          currentSplit = split;
+          window.showToast?.(`Image assigned to ${split.toUpperCase()} set`, 'success');
+        } else {
+          window.showToast?.('Failed to update split: ' + (data.error || 'Unknown error'), 'error');
+          // Revert selector to previous value
+          const selector = document.getElementById('image-split-selector');
+          selector.value = currentSplit;
+        }
+      } catch (error) {
+        console.error('Error updating split:', error);
+        window.showToast?.('Failed to update split', 'error');
+        // Revert selector
+        const selector = document.getElementById('image-split-selector');
+        selector.value = currentSplit;
+      }
+    }
+
+    // Auto-annotate using latest uploaded model for this project
+    async function runAutoAnnotate() {
+      const btn = document.getElementById('auto-annotate-button');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Running model...';
+      }
+
+      try {
+        const response = await fetch(`/projects/${projectId}/images/${imageId}/auto-annotate`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ confidence: 0.25 }), // Lower threshold to catch more detections
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          const msg = data.error || 'Auto-annotation failed';
+          console.error('Auto-annotate error:', msg, data);
+          window.showToast?.(msg, 'error');
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = '⚙️ Auto annotate with model';
+          }
+          return;
+        }
+
+        // Check if detections were found but not matched
+        if (data.debug && data.debug.total_detections > 0 && data.debug.matched_annotations === 0) {
+          const debugMsg = data.error || 
+            `Model detected ${data.debug.total_detections} object(s) but class names don't match. ` +
+            `Detected: ${data.debug.detected_classes.join(', ')}. ` +
+            `Your classes: ${data.debug.project_class_names.join(', ')}. ` +
+            `Make sure class names match exactly.`;
+          console.warn('Class name mismatch:', data.debug);
+          window.showToast?.(debugMsg, 'warning');
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = '⚙️ Auto annotate with model';
+          }
+          return;
+        }
+
+        if (!Array.isArray(data.annotations) || data.annotations.length === 0) {
+          let msg = 'Model did not detect any objects.';
+          if (data.debug) {
+            msg += ` (confidence threshold: ${data.debug.confidence_threshold})`;
+            if (data.debug.model_class_names && data.debug.model_class_names.length > 0) {
+              msg += ` Model classes: ${data.debug.model_class_names.join(', ')}.`;
+            }
+          }
+          window.showToast?.(msg, 'info');
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = '⚙️ Auto annotate with model';
+          }
+          return;
+        }
+
+        // Add newly created classes to the UI
+        if (data.created_classes && data.created_classes.length > 0) {
+          const classesList = document.getElementById('classes-list');
+          
+          // Remove "No classes yet" message if present
+          const noClassesMsg = classesList.querySelector('p.text-slate-500');
+          if (noClassesMsg) {
+            noClassesMsg.remove();
+          }
+          
+          data.created_classes.forEach(newClass => {
+            // Update classColorMap
+            classColorMap[newClass.id] = newClass.color;
+            
+            // Add to UI
+            const classDiv = document.createElement('div');
+            classDiv.className = 'class-item flex items-center gap-2 p-2 rounded-lg border border-white/10 bg-slate-900/60 hover:bg-slate-800/60 transition group';
+            classDiv.setAttribute('data-class-id', newClass.id);
+            classDiv.setAttribute('data-class-name', newClass.name);
+            classDiv.setAttribute('data-class-color', newClass.color);
+            classDiv.innerHTML = `
+              <div class="w-4 h-4 rounded border border-white/20 flex-shrink-0" style="background-color: ${newClass.color};"></div>
+              <span class="text-xs text-slate-200 flex-1 cursor-pointer" onclick="selectClass(${newClass.id}, '${newClass.name}', '${newClass.color}')">${newClass.name}</span>
+              <button
+                onclick="event.stopPropagation(); deleteClass(${newClass.id}, '${newClass.name}')"
+                class="text-xs text-red-400 hover:text-red-300 opacity-0 group-hover:opacity-100 transition-opacity"
+                title="Delete class"
+              >
+                ×
+              </button>
+            `;
+            classesList.appendChild(classDiv);
+          });
+        }
+
+        // Add returned annotations to boxes array
+        data.annotations.forEach(ann => {
+          const classItem = document.querySelector(`[data-class-id="${ann.class_label_id}"]`);
+          const color = classItem
+            ? classItem.getAttribute('data-class-color')
+            : classColorMap[ann.class_label_id] || '#3b82f6';
+          const className = classItem
+            ? classItem.getAttribute('data-class-name')
+            : ann.class_name;
+
+          boxes.push({
+            id: ann.id,
+            class_label_id: ann.class_label_id,
+            class_name: className,
+            color,
+            x_center: ann.x_center,
+            y_center: ann.y_center,
+            width: ann.width,
+            height: ann.height,
+          });
+        });
+
+        updateAnnotationsList();
+        draw();
+        
+        // Show success message with info about created classes
+        let successMsg = `Added ${data.annotations.length} auto-annotation(s)`;
+        if (data.created_classes && data.created_classes.length > 0) {
+          successMsg += ` and created ${data.created_classes.length} new class(es): ${data.created_classes.map(c => c.name).join(', ')}`;
+        }
+        window.showToast?.(successMsg, 'success');
+      } catch (err) {
+        console.error('Auto-annotate error:', err);
+        window.showToast?.('Failed to run model for auto-annotation.', 'error');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = '⚙️ Auto annotate with model';
+        }
+      }
+    }
+  </script>
+{% endblock %}
+

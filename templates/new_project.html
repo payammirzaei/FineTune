@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+
+{% block title %}New Project · RoboFlowClone{% endblock %}
+
+{% block content %}
+  <div class="max-w-3xl space-y-6">
+    <div class="flex items-center justify-between gap-4">
+      <div>
+        <h1 class="text-2xl font-semibold tracking-tight">
+          Create a new project
+        </h1>
+        <p class="mt-1 text-sm text-slate-400 max-w-xl">
+          Define a workspace for your dataset and models. You can attach a YOLO
+          model later or start with manual annotation only.
+        </p>
+      </div>
+    </div>
+
+    <form
+      method="post"
+      class="space-y-4 rounded-2xl border border-white/10 bg-slate-950/50 p-5"
+    >
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label for="name" class="block text-xs font-medium text-slate-300">
+            Project name
+          </label>
+          <input
+            type="text"
+            id="name"
+            name="name"
+            required
+            class="mt-1 w-full rounded-lg border border-white/10 bg-slate-900/60 px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:border-primary-400 focus:outline-none focus:ring-1 focus:ring-primary-500"
+            placeholder="Traffic lights detection"
+          />
+        </div>
+
+        <div>
+          <label for="task" class="block text-xs font-medium text-slate-300">
+            Task type
+          </label>
+          <select
+            id="task"
+            name="task"
+            class="mt-1 w-full rounded-lg border border-white/10 bg-slate-900/60 px-3 py-2 text-sm text-slate-100 focus:border-primary-400 focus:outline-none focus:ring-1 focus:ring-primary-500"
+          >
+            <option value="Object Detection">Object Detection</option>
+            <option value="Instance Segmentation">Instance Segmentation</option>
+            <option value="Image Classification">Image Classification</option>
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label for="description" class="block text-xs font-medium text-slate-300">
+          Description (optional)
+        </label>
+        <textarea
+          id="description"
+          name="description"
+          rows="3"
+          class="mt-1 w-full rounded-lg border border-white/10 bg-slate-900/60 px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:border-primary-400 focus:outline-none focus:ring-1 focus:ring-primary-500"
+          placeholder="Short description of what this project will detect."
+        ></textarea>
+      </div>
+
+      <div class="flex items-center justify-between pt-2">
+        <a
+          href="/"
+          class="inline-flex items-center rounded-lg border border-white/10 bg-white/0 px-3 py-1.5 text-xs text-slate-200 hover:bg-white/5"
+        >
+          Cancel
+        </a>
+        <button
+          type="submit"
+          class="inline-flex items-center rounded-lg bg-gradient-to-r from-primary-500 via-sky-400 to-accent-500 px-4 py-1.5 text-xs font-semibold text-slate-950 shadow-lg shadow-primary-900/40 hover:brightness-110 transition"
+        >
+          Create project
+        </button>
+      </div>
+    </form>
+  </div>
+{% endblock %}
+
+

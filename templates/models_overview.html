@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+
+{% block title %}Models · RoboFlowClone{% endblock %}
+
+{% block content %}
+  <section class="space-y-4">
+    <div class="flex items-center justify-between">
+      <div>
+        <h1 class="text-2xl font-semibold tracking-tight">Models</h1>
+        <p class="mt-1 text-sm text-slate-400">
+          All models across your projects, including base uploads and fine-tuned versions.
+        </p>
+      </div>
+    </div>
+
+    <div class="rounded-2xl border border-white/10 bg-slate-950/40 overflow-hidden">
+      {% if models and models|length > 0 %}
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-900/70 border-b border-white/10 text-xs uppercase tracking-wide text-slate-400">
+            <tr>
+              <th class="px-4 py-3 text-left">Model</th>
+              <th class="px-4 py-3 text-left">Project</th>
+              <th class="px-4 py-3 text-left">Architecture</th>
+              <th class="px-4 py-3 text-left">Type</th>
+              <th class="px-4 py-3 text-left">Created</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-white/5">
+            {% for model in models %}
+              <tr class="hover:bg-slate-900/40">
+                <td class="px-4 py-3 text-slate-100">
+                  {{ model.name }}
+                </td>
+                <td class="px-4 py-3">
+                  <a
+                    href="/projects/{{ model.project_id }}?tab=models"
+                    class="text-primary-300 hover:text-primary-200 text-xs font-medium"
+                  >
+                    {{ model.project_name }}
+                  </a>
+                </td>
+                <td class="px-4 py-3 text-slate-200 text-xs">
+                  {{ model.architecture }}
+                </td>
+                <td class="px-4 py-3 text-xs">
+                  {% if model.is_base %}
+                    <span class="inline-flex items-center rounded-full bg-slate-800/90 px-2 py-0.5 text-[10px] text-slate-200 border border-white/10">
+                      Base
+                    </span>
+                  {% else %}
+                    <span class="inline-flex items-center rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] text-emerald-200 border border-emerald-400/40">
+                      Fine-tuned
+                    </span>
+                  {% endif %}
+                </td>
+                <td class="px-4 py-3 text-xs text-slate-400">
+                  {{ model.created_at[:10] }}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <div class="p-6 text-sm text-slate-400 text-center">
+          No models uploaded yet. Upload a model in a project to see it here.
+        </div>
+      {% endif %}
+    </div>
+  </section>
+{% endblock %}
+
+

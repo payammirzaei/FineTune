@@ -1,0 +1,313 @@
+{% extends "base.html" %}
+
+{% block title %}Dataset · RoboFlowClone{% endblock %}
+
+{% block content %}
+  <div class="space-y-5">
+    <!-- Header -->
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div class="space-y-1">
+        <div class="flex items-center gap-2 text-xs text-slate-400">
+          <span class="uppercase tracking-wide font-semibold">Dataset</span>
+          <span>·</span>
+          <span class="text-slate-500">{{ data.project.name }}</span>
+        </div>
+        <h1 class="text-2xl font-semibold tracking-tight">
+          Dataset
+        </h1>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <a
+          href="/projects/{{ data.project.id }}?tab=datasets"
+          class="inline-flex items-center rounded-lg border border-white/10 bg-white/0 px-3 py-1.5 text-xs text-slate-200 hover:bg-white/5"
+        >
+          + New Dataset Version
+        </a>
+        <a
+          href="/projects/{{ data.project.id }}?tab=datasets"
+          class="inline-flex items-center rounded-lg bg-gradient-to-r from-primary-500 via-sky-400 to-accent-500 px-3 py-1.5 font-semibold text-slate-950 shadow-lg shadow-primary-900/40 hover:brightness-110"
+        >
+          ⚡ Train Model
+        </a>
+      </div>
+    </div>
+
+    <!-- Controls row -->
+    <div class="flex flex-col gap-3 rounded-2xl border border-white/10 bg-slate-950/40 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+      <div class="flex flex-1 items-center gap-2">
+        <div class="relative w-full sm:max-w-xs">
+          <span class="pointer-events-none absolute inset-y-0 left-2 flex items-center text-slate-500">
+            🔍
+          </span>
+          <input
+            type="text"
+            id="search-input"
+            placeholder="Search images"
+            oninput="filterImages()"
+            class="w-full rounded-lg border border-white/10 bg-slate-900/70 py-1.5 pl-7 pr-3 text-xs text-slate-100 placeholder-slate-500 focus:border-primary-400 focus:outline-none focus:ring-1 focus:ring-primary-500"
+          />
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <!-- Split dropdown (mimic Roboflow's Train/Val/Test selector) -->
+        <div class="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-slate-900/70 px-2 py-1">
+          <span class="text-slate-400">Split</span>
+          <div class="flex rounded-md bg-slate-800/80 p-0.5">
+            {% set split = data.active_split %}
+            {% for key, label in {
+              'all': 'All',
+              'train': 'Train',
+              'val': 'Val',
+              'test': 'Test'
+            }.items() %}
+              {% set is_active = (split == key) %}
+              <a
+                href="?split={{ key }}"
+                class="px-2 py-0.5 rounded text-[11px] font-medium
+                  {% if is_active %}
+                    bg-primary-500 text-slate-950
+                  {% else %}
+                    text-slate-300 hover:bg-slate-700
+                  {% endif %}
+                "
+              >
+                {{ label }}
+              </a>
+            {% endfor %}
+          </div>
+        </div>
+
+        <!-- Classes dropdown -->
+        <div class="relative">
+          <button
+            id="classes-dropdown-button"
+            type="button"
+            onclick="toggleClassesDropdown()"
+            class="inline-flex items-center rounded-lg border border-white/10 bg-slate-900/70 px-2.5 py-1 text-[11px] text-slate-200 hover:bg-slate-800/80"
+          >
+            Classes
+            <span class="ml-1 text-[10px]">▼</span>
+          </button>
+          <div
+            id="classes-dropdown-menu"
+            class="hidden absolute right-0 mt-1 w-48 rounded-lg border border-white/10 bg-slate-900/95 shadow-lg z-10 max-h-64 overflow-y-auto"
+          >
+            <div class="p-2">
+              <button
+                type="button"
+                onclick="filterByClass(null)"
+                class="w-full text-left px-2 py-1 text-[11px] text-slate-200 hover:bg-slate-800 rounded"
+              >
+                All Classes
+              </button>
+              {% for class_item in data.project.classes %}
+              <button
+                type="button"
+                onclick="filterByClass({{ class_item.id }})"
+                class="w-full text-left px-2 py-1 text-[11px] text-slate-200 hover:bg-slate-800 rounded flex items-center gap-2"
+              >
+                <div
+                  class="w-3 h-3 rounded border border-white/20"
+                  style="background-color: {{ class_item.color }};"
+                ></div>
+                {{ class_item.name }}
+              </button>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+
+        <!-- Per-page selector -->
+        <div class="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-slate-900/70 px-2 py-1 text-[11px] text-slate-300">
+          <span>Images per page:</span>
+          <select id="per-page-select" onchange="updatePerPage()" class="bg-transparent text-[11px] focus:outline-none text-slate-200">
+            <option value="50" selected>50</option>
+            <option value="100">100</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Image grid -->
+    <div class="rounded-2xl border border-white/10 bg-slate-950/40 p-3">
+      {% if data.images|length == 0 %}
+        <div class="flex h-40 items-center justify-center text-sm text-slate-400">
+          No images in this split yet.
+        </div>
+      {% else %}
+        <div id="images-grid" class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+          {% for image in data.images %}
+            <div
+              class="image-card group flex flex-col overflow-hidden rounded-xl border border-white/10 bg-slate-900/70 hover:border-primary-400/70 hover:bg-slate-900 transition"
+              data-filename="{{ image.filename|lower }}"
+              data-image-id="{{ image.id }}"
+            >
+              <div class="relative aspect-[4/3] overflow-hidden bg-slate-900">
+                <img
+                  src="{{ image.url }}"
+                  alt="{{ image.filename }}"
+                  class="h-full w-full object-cover transition group-hover:scale-[1.02]"
+                />
+
+                <!-- Split badge -->
+                <div class="pointer-events-none absolute left-2 top-2 inline-flex items-center rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-medium text-slate-100 border border-white/20">
+                  {% if image.split == 'val' %}
+                    Val
+                  {% elif image.split == 'test' %}
+                    Test
+                  {% else %}
+                    Train
+                  {% endif %}
+                </div>
+
+                <!-- Annotation badge -->
+                {% if image.has_annotations %}
+                  <div class="pointer-events-none absolute left-2 bottom-2 inline-flex items-center rounded-full bg-purple-600/80 px-1.5 py-0.5 text-[10px] text-slate-50">
+                    ✏ Annotated
+                  </div>
+                {% else %}
+                  <div class="pointer-events-none absolute left-2 bottom-2 inline-flex items-center rounded-full bg-slate-800/90 px-1.5 py-0.5 text-[10px] text-slate-300">
+                    ☐ Unannotated
+                  </div>
+                {% endif %}
+              </div>
+
+              <div class="flex items-center justify-between px-2.5 py-1.5 text-[11px] text-slate-200">
+                <span class="truncate" title="{{ image.filename }}">
+                  {{ image.filename }}
+                </span>
+                <a
+                  href="{{ url_for('main.annotation_editor', project_id=data.project.id, image_id=image.id) }}"
+                  class="shrink-0 rounded-full border border-white/10 bg-white/90 px-2 py-0.5 text-[10px] font-semibold text-slate-900 hover:bg-white"
+                >
+                  Edit
+                </a>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+
+        <!-- Simple footer row -->
+        <div class="mt-3 flex items-center justify-between text-[11px] text-slate-400">
+          <span>
+            Showing {{ data.images|length }} image{{ data.images|length != 1 and 's' or '' }}
+            {% if data.active_split != 'all' %}
+              in {{ data.active_split }} split
+            {% endif %}
+          </span>
+          <div class="flex items-center gap-1">
+            <button
+              id="prev-page-btn"
+              onclick="changePage(-1)"
+              class="rounded-full border border-white/10 bg-slate-900/70 px-2 py-0.5 text-[11px] hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed"
+              disabled
+            >
+              ◀
+            </button>
+            <span id="current-page">1</span>
+            <button
+              id="next-page-btn"
+              onclick="changePage(1)"
+              class="rounded-full border border-white/10 bg-slate-900/70 px-2 py-0.5 text-[11px] hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              ▶
+            </button>
+          </div>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <script>
+    let currentPage = 1;
+    let perPage = 50;
+    let currentSearch = '';
+    let currentClassFilter = null;
+    let allImages = Array.from(document.querySelectorAll('.image-card'));
+
+    function filterImages() {
+      currentSearch = document.getElementById('search-input').value.toLowerCase();
+      applyFilters();
+    }
+
+    function filterByClass(classId) {
+      currentClassFilter = classId;
+      document.getElementById('classes-dropdown-menu').classList.add('hidden');
+      applyFilters();
+    }
+
+    function toggleClassesDropdown() {
+      const menu = document.getElementById('classes-dropdown-menu');
+      menu.classList.toggle('hidden');
+    }
+
+    function updatePerPage() {
+      perPage = parseInt(document.getElementById('per-page-select').value);
+      currentPage = 1;
+      applyFilters();
+    }
+
+    function applyFilters() {
+      let visible = allImages.filter(img => {
+        const filename = img.dataset.filename || '';
+        const matchesSearch = !currentSearch || filename.includes(currentSearch);
+        // Note: Class filtering would require backend data about which images have which classes
+        // For now, we only filter by search
+        return matchesSearch;
+      });
+
+      // Hide all images first
+      allImages.forEach(img => img.style.display = 'none');
+
+      // Calculate pagination
+      const totalPages = Math.ceil(visible.length / perPage);
+      const start = (currentPage - 1) * perPage;
+      const end = start + perPage;
+
+      // Show visible images for current page
+      visible.slice(start, end).forEach(img => img.style.display = 'flex');
+
+      // Update pagination controls
+      document.getElementById('current-page').textContent = currentPage;
+      document.getElementById('prev-page-btn').disabled = currentPage <= 1;
+      document.getElementById('next-page-btn').disabled = currentPage >= totalPages || visible.length === 0;
+
+      // Update count
+      const countEl = document.querySelector('.mt-3 span');
+      if (countEl) {
+        countEl.textContent = `Showing ${start + 1}-${Math.min(end, visible.length)} of ${visible.length} image${visible.length !== 1 ? 's' : ''}`;
+      }
+    }
+
+    function changePage(direction) {
+      const search = currentSearch;
+      const visible = allImages.filter(img => {
+        const filename = img.dataset.filename || '';
+        return !search || filename.includes(search);
+      });
+      const totalPages = Math.ceil(visible.length / perPage);
+      
+      currentPage += direction;
+      if (currentPage < 1) currentPage = 1;
+      if (currentPage > totalPages) currentPage = totalPages;
+      
+      applyFilters();
+    }
+
+    // Close dropdown when clicking outside
+    document.addEventListener('click', (e) => {
+      const dropdown = document.getElementById('classes-dropdown-menu');
+      const button = document.getElementById('classes-dropdown-button');
+      if (dropdown && !dropdown.contains(e.target) && !button.contains(e.target)) {
+        dropdown.classList.add('hidden');
+      }
+    });
+
+    // Initialize
+    applyFilters();
+  </script>
+{% endblock %}
+
+

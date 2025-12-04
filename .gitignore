@@ -1,0 +1,108 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+pip-wheel-metadata/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual Environment
+.venv/
+venv/
+ENV/
+env/
+.ENV
+.env
+
+# Flask
+.webassets-cache
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Project specific
+# Keep database and heavy artifacts out of git, but allow image assets
+instance/*.db
+instance/*.sqlite*
+instance/exports/
+instance/models/
+*.pt
+*.pth
+*.onnx
+*.pb
+
+# Explicitly allow images in uploads directory (do NOT ignore)
+!instance/uploads/
+!instance/uploads/**/*.png
+!instance/uploads/**/*.jpg
+!instance/uploads/**/*.jpeg
+!instance/uploads/**/*.webp
+!instance/uploads/**/*.gif
+!instance/uploads/**/*.bmp
+
+# Logs
+*.log
+logs/
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+
+# Jupyter Notebook
+.ipynb_checkpoints
+
+# pyenv
+.python-version
+
+# Temporary files
+*.tmp
+*.temp
+*.bak
+*.backup
+
+# OS
+Thumbs.db
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Training outputs (can be large)
+runs/
+training/
+weights/
+*.cache
+

@@ -1,0 +1,3164 @@
+{% extends "base.html" %}
+
+{% block title %}Project · {{ project.name }} · RoboFlowClone{% endblock %}
+
+{% block content %}
+  <div class="flex flex-col gap-4 mb-6">
+    <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+      <div>
+        <div class="flex items-center gap-3">
+          <div
+            class="h-10 w-10 rounded-xl bg-gradient-to-tr from-primary-500 via-sky-400 to-accent-500 flex items-center justify-center text-sm font-semibold text-slate-950 shadow-lg shadow-primary-900/40"
+          >
+            {{ project.name[:2] }}
+          </div>
+          <div>
+            <h1 class="text-2xl font-semibold tracking-tight">
+              {{ project.name }}
+            </h1>
+            <p class="mt-1 text-xs text-slate-400">
+              {{ project.task }} · ID {{ project.id }}
+            </p>
+          </div>
+        </div>
+        <p class="mt-3 text-sm text-slate-300 max-w-2xl">
+          {{ project.description }}
+        </p>
+      </div>
+
+      <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+        <button
+          onclick="ctaUploadImages()"
+          class="inline-flex items-center justify-center rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-slate-100 hover:bg-white/10 transition"
+        >
+          Upload images
+        </button>
+        <button
+          onclick="ctaAttachModel()"
+          class="inline-flex items-center justify-center rounded-lg border border-accent-500/40 bg-accent-500/15 px-3 py-1.5 text-xs font-medium text-emerald-50 hover:bg-accent-500/25 transition"
+        >
+          Attach model (.pt)
+        </button>
+        <button
+          onclick="ctaGenerateDataset()"
+          class="inline-flex items-center justify-center rounded-lg bg-gradient-to-r from-primary-500 via-sky-400 to-accent-500 px-3 py-1.5 text-xs font-semibold text-slate-950 shadow-lg shadow-primary-900/40 hover:brightness-110 transition"
+        >
+          Generate dataset
+        </button>
+        <button
+          onclick="confirmDeleteProject({{ project.id }}, '{{ project.name }}')"
+          class="inline-flex items-center justify-center rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-1.5 text-xs font-medium text-red-200 hover:bg-red-500/20 transition"
+        >
+          🗑 Delete project
+        </button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+      <div
+        class="rounded-xl border border-white/10 bg-slate-950/40 px-3 py-3 flex flex-col gap-1"
+      >
+        <p class="text-[11px] text-slate-400 uppercase tracking-wide">
+          Images
+        </p>
+        <p class="text-lg font-semibold">{{ project.images_count }}</p>
+        <p class="text-[11px] text-slate-500">
+          {{ project.annotated_images_count }} annotated · {{ project.unannotated_images_count }} not annotated
+        </p>
+      </div>
+      <div
+        class="rounded-xl border border-white/10 bg-slate-950/40 px-3 py-3 flex flex-col gap-1"
+      >
+        <p class="text-[11px] text-slate-400 uppercase tracking-wide">
+          Classes
+        </p>
+        <p class="text-xs text-slate-200 truncate">
+          {% if project.classes %}
+            {{ project.classes | map(attribute='name') | join(", ") }}
+          {% else %}
+            No classes yet
+          {% endif %}
+        </p>
+      </div>
+      <div
+        class="rounded-xl border border-primary-500/30 bg-gradient-to-br from-primary-900/60 via-slate-950/60 to-sky-900/60 px-3 py-3 flex flex-col gap-1"
+      >
+        <p class="text-[11px] text-primary-200 uppercase tracking-wide">
+          Augmentations
+        </p>
+        <p class="text-xs text-primary-50">
+          Rotation · Brightness · Flip
+        </p>
+      </div>
+      <div
+        class="rounded-xl border border-emerald-500/20 bg-emerald-900/30 px-3 py-3 flex flex-col gap-1"
+      >
+        <p class="text-[11px] text-emerald-200 uppercase tracking-wide">
+          Export formats
+        </p>
+        <p class="text-xs text-emerald-50">
+          YOLOv8 / YOLOv11 / COCO
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <section class="space-y-4">
+    <!-- Tab bar -->
+    <div
+      class="rounded-full border border-white/10 bg-slate-950/50 px-1.5 py-1 flex items-center gap-1 text-xs w-full overflow-x-auto"
+    >
+      <button
+        onclick="switchTab('images')"
+        id="tab-images"
+        class="tab-button inline-flex items-center gap-1 rounded-full bg-white text-slate-900 px-3 py-1 font-semibold"
+      >
+        Images
+      </button>
+      <button
+        onclick="switchTab('annotation')"
+        id="tab-annotation"
+        class="tab-button inline-flex items-center gap-1 rounded-full px-3 py-1 text-slate-200 hover:bg-white/5"
+      >
+        Annotation studio
+      </button>
+      <button
+        onclick="switchTab('models')"
+        id="tab-models"
+        class="tab-button inline-flex items-center gap-1 rounded-full px-3 py-1 text-slate-200 hover:bg-white/5"
+      >
+        Models
+      </button>
+      <button
+        onclick="switchTab('datasets')"
+        id="tab-datasets"
+        class="tab-button inline-flex items-center gap-1 rounded-full px-3 py-1 text-slate-200 hover:bg-white/5"
+      >
+        Dataset versions
+      </button>
+      <button
+        onclick="switchTab('exports')"
+        id="tab-exports"
+        class="tab-button inline-flex items-center gap-1 rounded-full px-3 py-1 text-slate-200 hover:bg-white/5"
+      >
+        Exports
+      </button>
+    </div>
+
+    <!-- Images tab content -->
+    <div
+      id="content-images"
+      class="tab-content rounded-2xl border border-white/10 bg-slate-950/40 p-4 min-h-[260px] flex flex-col gap-3"
+    >
+      <div class="flex items-center justify-between text-xs">
+        <div class="flex items-center gap-2">
+          <p class="font-semibold text-slate-100">Images</p>
+          <span class="text-slate-500" id="image-count">
+            {% if project.images_count > 0 %}
+              {{ project.images_count }} image{{ 's' if project.images_count != 1 else '' }} uploaded
+            {% else %}
+              Upload images to start annotating and augmenting.
+            {% endif %}
+          </span>
+        </div>
+        <div class="flex items-center gap-2">
+          <input
+            type="file"
+            id="file-input"
+            multiple
+            accept="image/*"
+            class="hidden"
+          />
+          <button
+            onclick="document.getElementById('file-input').click()"
+            class="inline-flex items-center rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] text-slate-100 hover:bg-white/10"
+          >
+            Upload
+          </button>
+          <button
+            onclick="document.getElementById('file-input').click()"
+            class="inline-flex items-center rounded-full border border-white/10 bg-white/0 px-3 py-1 text-[11px] text-slate-200 hover:bg-white/5"
+          >
+            Add from folder
+          </button>
+        </div>
+      </div>
+
+      <!-- Images grid (shown when images exist) -->
+      {% if project.images and project.images|length > 0 %}
+        <div
+          id="images-grid"
+          class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3"
+        >
+          {% for image in project.images %}
+            <div
+              class="group relative aspect-square rounded-lg overflow-hidden border border-white/10 bg-slate-900/60"
+        >
+          <div class="absolute top-2 left-2 z-10 flex flex-col gap-1">
+            <span
+              class="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold border
+                {% if image.has_annotations %}
+                  bg-emerald-500/20 text-emerald-200 border-emerald-400/60
+                {% else %}
+                  bg-slate-900/80 text-slate-200 border-white/20
+                {% endif %}
+              "
+            >
+              {% if image.has_annotations %}Annotated{% else %}Needs labels{% endif %}
+            </span>
+            <span
+              class="inline-flex items-center rounded-full px-2 py-0.5 text-[9px] font-medium border border-sky-400/60 bg-slate-900/80 text-sky-200"
+            >
+              {% if image.split == 'val' %}
+                Val
+              {% elif image.split == 'test' %}
+                Test
+              {% else %}
+                Train
+              {% endif %}
+            </span>
+          </div>
+          <button
+            type="button"
+            onclick="event.stopPropagation(); confirmDeleteImage({{ image.id }}, '{{ image.filename }}')"
+            class="absolute top-2 right-2 z-10 inline-flex items-center rounded-full border border-red-500/50 bg-red-500/20 px-2 py-0.5 text-[10px] font-medium text-red-200 hover:bg-red-500/40"
+          >
+            🗑
+          </button>
+              <img
+                src="{{ image.url }}"
+                alt="{{ image.filename }}"
+                class="w-full h-full object-cover"
+                loading="lazy"
+              />
+              <div
+                class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity"
+              >
+                <div class="absolute bottom-0 left-0 right-0 p-2">
+                  <p class="text-[10px] text-white truncate font-medium">
+                    {{ image.filename }}
+                  </p>
+                </div>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      <!-- Drop zone (always visible for new uploads) -->
+      <div
+        id="drop-zone"
+        class="mt-3 border border-dashed border-slate-700/80 rounded-xl bg-slate-950/60 flex flex-col items-center justify-center text-center px-4 py-6 transition-colors"
+      >
+        <div
+          class="mb-3 h-10 w-10 rounded-xl bg-gradient-to-tr from-primary-500 via-sky-400 to-accent-500 flex items-center justify-center text-sm font-semibold text-slate-950 shadow-md shadow-primary-900/40"
+        >
+          +
+        </div>
+        <p class="text-sm font-medium text-slate-50">
+          Drop images here or browse to upload
+        </p>
+        <p class="mt-1 text-xs text-slate-400 max-w-md">
+          PNG, JPG, JPEG up to 25 MB each. We'll keep the originals pristine and apply
+          rotations, brightness, and other augmentations when you generate a dataset
+          version.
+        </p>
+      </div>
+
+      <!-- Upload progress indicator -->
+      <div id="upload-progress" class="hidden">
+        <div class="flex items-center gap-2 text-xs text-slate-300">
+          <div class="h-4 w-4 border-2 border-primary-500 border-t-transparent rounded-full animate-spin"></div>
+          <span>Uploading...</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Annotation studio tab content -->
+    <div
+      id="content-annotation"
+      class="tab-content hidden rounded-2xl border border-white/10 bg-slate-950/40 p-4 min-h-[400px] flex flex-col gap-4"
+    >
+      <div class="flex items-center justify-between text-xs">
+        <div>
+          <p class="font-semibold text-slate-100">Annotation Studio</p>
+          <p class="text-slate-500 mt-1">Draw bounding boxes on images to create annotations</p>
+        </div>
+        <button
+          onclick="openManageClassesModal()"
+          class="inline-flex items-center rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] text-slate-100 hover:bg-white/10"
+        >
+          Manage classes
+        </button>
+      </div>
+
+      {% if project.images and project.images|length > 0 %}
+        <div id="annotation-images-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+          {% for image in project.images %}
+            <div
+              onclick="openAnnotationEditor({{ image.id }}, '{{ image.file_path }}', '{{ image.filename }}')"
+              class="group relative aspect-square rounded-lg overflow-hidden border border-white/10 bg-slate-900/60 cursor-pointer hover:border-primary-500/50 transition"
+            >
+              <div class="absolute top-2 left-2 z-10">
+                <span
+                  class="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold border
+                    {% if image.has_annotations %}
+                      bg-emerald-500/20 text-emerald-200 border-emerald-400/60
+                    {% else %}
+                      bg-slate-900/80 text-slate-200 border-white/20
+                    {% endif %}
+                  "
+                >
+                  {% if image.has_annotations %}Annotated{% else %}Needs labels{% endif %}
+                </span>
+              </div>
+              <img
+                src="{{ image.url }}"
+                alt="{{ image.filename }}"
+                class="w-full h-full object-cover"
+                loading="lazy"
+              />
+              <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity">
+                <div class="absolute bottom-0 left-0 right-0 p-2">
+                  <p class="text-[10px] text-white truncate font-medium">
+                    {{ image.filename }}
+                  </p>
+                  <p class="text-[9px] text-slate-300 mt-0.5">Click to annotate</p>
+                </div>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div id="annotation-empty-state" class="flex-1 flex flex-col items-center justify-center text-center px-4 py-8">
+          <div class="mb-3 h-12 w-12 rounded-xl bg-gradient-to-tr from-primary-500 via-sky-400 to-accent-500 flex items-center justify-center text-lg font-semibold text-slate-950 shadow-md">
+            ✏️
+          </div>
+          <p class="text-sm font-medium text-slate-50">No images to annotate</p>
+          <p class="mt-1 text-xs text-slate-400">Upload images first, then come back here to annotate them.</p>
+        </div>
+      {% endif %}
+    </div>
+
+    <!-- Models tab content -->
+    <div
+      id="content-models"
+      class="tab-content hidden rounded-2xl border border-white/10 bg-slate-950/40 p-4 min-h-[400px] flex flex-col gap-4"
+    >
+      <div class="flex items-center justify-between text-xs">
+        <div>
+          <p class="font-semibold text-slate-100">Models</p>
+          <p class="text-slate-500 mt-1">Upload PyTorch (.pt) models for inference-assisted annotation</p>
+        </div>
+        <button
+          onclick="openUploadModelModal()"
+          class="inline-flex items-center rounded-full bg-gradient-to-r from-primary-500 via-sky-400 to-accent-500 px-3 py-1 text-[11px] font-semibold text-slate-950 shadow-lg hover:brightness-110"
+        >
+          + Upload model
+        </button>
+      </div>
+
+      <div id="models-list" class="space-y-3">
+        {% if project.models and project.models|length > 0 %}
+          {% for model in project.models %}
+            <div class="rounded-xl border border-white/10 bg-slate-900/40 p-4">
+              <div class="flex items-center justify-between">
+                <div class="flex-1">
+                  <p class="text-sm font-medium text-slate-100">{{ model.name }}</p>
+                  <p class="text-xs text-slate-400 mt-1">
+                    {{ model.architecture }} • {{ 'Base' if model.is_base else 'Fine-tuned' }}
+                    {% if model.description %}
+                      • {{ model.description }}
+                    {% endif %}
+                  </p>
+                </div>
+                <div class="flex items-center gap-3">
+                  <a
+                    href="/models/{{ model.file_path|replace('\\', '/') }}"
+                    download
+                    class="inline-flex items-center rounded-lg bg-gradient-to-r from-emerald-500 via-green-400 to-teal-500 px-3 py-1.5 text-xs font-semibold text-slate-950 shadow-lg hover:brightness-110"
+                  >
+                    ⬇️ Download
+                  </a>
+                  <span class="text-xs text-slate-500">{{ model.created_at[:10] }}</span>
+                  <button
+                    type="button"
+                    onclick="confirmDeleteModel({{ model.id }}, '{{ model.name }}')"
+                    class="inline-flex items-center rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-1.5 text-xs font-medium text-red-200 hover:bg-red-500/20"
+                  >
+                    🗑 Delete
+                  </button>
+                </div>
+              </div>
+            </div>
+          {% endfor %}
+        {% else %}
+          <div class="rounded-xl border border-white/10 bg-slate-900/40 p-4 text-center">
+            <p class="text-sm text-slate-400">No models uploaded yet</p>
+            <p class="text-xs text-slate-500 mt-1">Upload a .pt file to enable AI-assisted annotation</p>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Dataset versions tab content -->
+    <div
+      id="content-datasets"
+      class="tab-content hidden rounded-2xl border border-white/10 bg-slate-950/40 p-4 min-h-[400px] flex flex-col gap-4"
+    >
+      <div class="flex items-center justify-between text-xs">
+        <div>
+          <p class="font-semibold text-slate-100">Dataset Versions</p>
+          <p class="text-slate-500 mt-1">Create dataset versions with augmentation settings</p>
+        </div>
+        <button
+          onclick="openDatasetVersionModal()"
+          class="inline-flex items-center rounded-full bg-gradient-to-r from-primary-500 via-sky-400 to-accent-500 px-3 py-1 text-[11px] font-semibold text-slate-950 shadow-lg hover:brightness-110"
+        >
+          + New version
+        </button>
+      </div>
+
+      <div id="dataset-versions-list" class="space-y-3">
+        {% if project.dataset_versions and project.dataset_versions|length > 0 %}
+          {% for version in project.dataset_versions %}
+            <div class="rounded-xl border border-white/10 bg-slate-900/40 p-4">
+              <div class="flex items-center justify-between mb-2">
+                <div>
+                  <p class="text-sm font-medium text-slate-100">{{ version.name }}</p>
+                  {% if version.description %}
+                    <p class="text-xs text-slate-400 mt-1">{{ version.description }}</p>
+                  {% endif %}
+                  <p class="text-[11px] text-slate-500 mt-1">
+                    Split: Uses existing image split assignments (Train/Val/Test)
+                  </p>
+                  <p class="text-[11px] text-slate-500 mt-1">
+                    Augmentation:
+                    <span class="text-slate-200">
+                      {% if version.augmentation_config %}
+                        Uses saved rotation, brightness, flip, and preprocessing settings
+                      {% else %}
+                        None
+                      {% endif %}
+                    </span>
+                  </p>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button
+                    onclick="openFineTuneModal({{ version.id }}, '{{ version.name }}')"
+                    class="inline-flex items-center rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 text-xs font-medium text-emerald-200 hover:bg-emerald-500/25"
+                  >
+                    🎯 Fine tune
+                  </button>
+                  <button
+                    onclick="exportDatasetVersion({{ version.id }})"
+                    class="inline-flex items-center rounded-lg border border-primary-500/40 bg-primary-500/15 px-3 py-1 text-xs font-medium text-primary-200 hover:bg-primary-500/25"
+                  >
+                    Export
+                  </button>
+                  <button
+                    onclick="confirmDeleteDatasetVersion({{ version.id }}, '{{ version.name }}')"
+                    class="inline-flex items-center rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-1 text-xs font-medium text-red-200 hover:bg-red-500/20"
+                  >
+                    🗑 Delete
+                  </button>
+                </div>
+              </div>
+              <p class="text-xs text-slate-500">Created: {{ version.created_at[:10] }}</p>
+            </div>
+          {% endfor %}
+        {% else %}
+          <div class="rounded-xl border border-white/10 bg-slate-900/40 p-4 text-center">
+            <p class="text-sm text-slate-400">No dataset versions created yet</p>
+            <p class="text-xs text-slate-500 mt-1">Create a version to configure augmentations and export settings</p>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Exports tab content -->
+    <div
+      id="content-exports"
+      class="tab-content hidden rounded-2xl border border-white/10 bg-slate-950/40 p-4 min-h-[400px] flex flex-col gap-4"
+    >
+      <div class="flex items-center justify-between text-xs">
+        <div>
+          <p class="font-semibold text-slate-100">Exports</p>
+          <p class="text-slate-500 mt-1">Download datasets in YOLOv8, YOLOv11, or COCO format</p>
+        </div>
+      </div>
+
+      <div id="exports-list" class="space-y-3">
+        {% if project.exports and project.exports|length > 0 %}
+          {% for export in project.exports %}
+            <div class="rounded-xl border border-white/10 bg-slate-900/40 p-4">
+              <div class="flex items-center justify-between mb-2">
+                <div>
+                  <p class="text-sm font-medium text-slate-100">
+                    {{ export.version_name }} · {{ export.format|upper|replace('_', ' ') }}
+                  </p>
+                  <p class="text-xs text-slate-400 mt-1">
+                    Created: {{ export.created_at[:10] }} {{ export.created_at[11:16] }}
+                  </p>
+                </div>
+                <div class="flex items-center gap-2">
+                  {% if export.status == 'completed' and export.file_path %}
+                    <a
+                      href="/exports/{{ export.file_path|replace('\\', '/') }}"
+                      download
+                      class="inline-flex items-center rounded-lg bg-gradient-to-r from-primary-500 via-sky-400 to-accent-500 px-3 py-1.5 text-xs font-semibold text-slate-950 shadow-lg hover:brightness-110"
+                    >
+                      ⬇️ Download
+                    </a>
+                  {% elif export.status == 'pending' %}
+                    <span class="inline-flex items-center rounded-lg border border-yellow-500/40 bg-yellow-500/15 px-3 py-1.5 text-xs font-medium text-yellow-200">
+                      ⏳ Processing...
+                    </span>
+                  {% elif export.status == 'failed' %}
+                    <span class="inline-flex items-center rounded-lg border border-red-500/40 bg-red-500/15 px-3 py-1.5 text-xs font-medium text-red-200">
+                      ❌ Failed
+                      </span>
+                  {% endif %}
+                    <button
+                      type="button"
+                      onclick="confirmDeleteExport({{ export.id }})"
+                      class="inline-flex items-center rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-1.5 text-xs font-medium text-red-200 hover:bg-red-500/20"
+                    >
+                      🗑 Delete
+                    </button>
+                </div>
+              </div>
+            </div>
+          {% endfor %}
+        {% else %}
+          <div class="rounded-xl border border-white/10 bg-slate-900/40 p-4 text-center">
+            <p class="text-sm text-slate-400">No exports available</p>
+            <p class="text-xs text-slate-500 mt-1">Create a dataset version first, then export it in your preferred format</p>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
+  <!-- Dataset Version Modal -->
+  <div
+    id="dataset-version-modal"
+    class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
+  >
+    <div class="w-full max-w-lg rounded-2xl border border-white/10 bg-slate-900 px-6 py-5 shadow-2xl">
+      <div class="mb-4 flex items-center justify-between">
+        <div>
+          <h2 class="text-sm font-semibold text-slate-50">New dataset version</h2>
+          <p class="mt-1 text-[11px] text-slate-400">
+            Configure a snapshot of this project with augmentation settings.
+          </p>
+        </div>
+        <button
+          type="button"
+          onclick="closeDatasetVersionModal()"
+          class="rounded-full border border-white/10 bg-white/5 px-2 py-1 text-xs text-slate-300 hover:bg-white/10"
+        >
+          ✕
+        </button>
+      </div>
+
+      <div class="space-y-4 text-xs">
+        <!-- Step 0: basic meta -->
+        <div class="space-y-1">
+          <label class="block text-[11px] font-medium text-slate-200">Version name</label>
+          <input
+            id="dv-name"
+            type="text"
+            placeholder="e.g., v1, v2-balanced, yolov8-experiment"
+            class="w-full rounded-lg border border-white/10 bg-slate-800/80 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-primary-500 focus:outline-none"
+          />
+        </div>
+
+        <div class="space-y-1">
+          <label class="block text-[11px] font-medium text-slate-200">Description (optional)</label>
+          <textarea
+            id="dv-description"
+            rows="2"
+            placeholder="Short note about what makes this version special…"
+            class="w-full rounded-lg border border-white/10 bg-slate-800/80 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-primary-500 focus:outline-none"
+          ></textarea>
+        </div>
+
+        <!-- Step 1: Source images summary -->
+        <div class="rounded-xl border border-white/10 bg-slate-900/60 p-3 flex items-start gap-3">
+          <div
+            class="mt-0.5 flex h-7 w-7 items-center justify-center rounded-full bg-primary-500 text-[11px] font-semibold text-slate-950"
+          >
+            1
+          </div>
+          <div class="flex-1 space-y-1">
+            <p class="text-[11px] font-semibold text-slate-100">Source Images</p>
+            <p class="text-[11px] text-slate-300">
+              Images: {{ project.images_count }} · Classes: {{ project.classes|length if project.classes else 0 }} ·
+              Unannotated: {{ project.unannotated_images_count if project.unannotated_images_count is defined else 0 }}
+            </p>
+          </div>
+        </div>
+
+        <!-- Step 2: Preprocessing -->
+        <div class="rounded-xl border border-white/10 bg-slate-900/60 p-3 space-y-3">
+          <div class="flex items-start gap-3">
+            <div
+              class="mt-0.5 flex h-7 w-7 items-center justify-center rounded-full bg-primary-500 text-[11px] font-semibold text-slate-950"
+            >
+              2
+            </div>
+            <div class="flex-1">
+              <p class="text-[11px] font-semibold text-slate-100">Preprocessing</p>
+              <p class="text-[11px] text-slate-400">
+                Decrease training time and increase performance by applying image transformations to all images in this
+                dataset.
+              </p>
+            </div>
+          </div>
+
+          <div class="rounded-lg border border-white/10 bg-slate-950/80 px-3 py-2 flex items-center justify-between">
+            <div class="text-[11px] text-slate-300" id="dv-preprocessing-summary">
+              Auto-Orient and Auto-Adjust Contrast enabled.
+            </div>
+            <button
+              type="button"
+              onclick="openPreprocessingOptionsModal()"
+              class="ml-2 inline-flex items-center rounded-full border border-primary-500/60 bg-primary-500/10 px-3 py-1 text-[11px] font-medium text-primary-200 hover:bg-primary-500/20"
+            >
+              + Add Preprocessing Step
+            </button>
+          </div>
+        </div>
+
+        <!-- Step 3: Augmentation -->
+        <div class="rounded-xl border border-white/10 bg-slate-900/60 p-3 space-y-3">
+          <div class="flex items-start gap-3">
+            <div
+              class="mt-0.5 flex h-7 w-7 items-center justify-center rounded-full bg-primary-500 text-[11px] font-semibold text-slate-950"
+            >
+              3
+            </div>
+            <div class="flex-1">
+              <p class="text-[11px] font-semibold text-slate-100">Augmentation</p>
+              <p class="text-[11px] text-slate-400">
+                Configure rotation, brightness, and flips to expand your dataset.
+              </p>
+            </div>
+          </div>
+
+          <div class="rounded-lg border border-white/10 bg-slate-950/80 px-3 py-2 flex items-center justify-between">
+            <div class="text-[11px] text-slate-300" id="dv-augmentation-summary">
+              No augmentation steps selected.
+            </div>
+            <button
+              type="button"
+              onclick="openAugmentationOptionsModal()"
+              class="ml-2 inline-flex items-center rounded-full border border-primary-500/60 bg-primary-500/10 px-3 py-1 text-[11px] font-medium text-primary-200 hover:bg-primary-500/20"
+            >
+              + Add Augmentation Step
+            </button>
+          </div>
+        </div>
+
+        <!-- Step 4: Create -->
+        <div class="mt-2 flex items-center justify-end gap-2">
+          <button
+            type="button"
+            onclick="closeDatasetVersionModal()"
+            class="rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-[11px] font-medium text-slate-100 hover:bg-white/10"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onclick="submitDatasetVersionForm()"
+            class="rounded-lg bg-gradient-to-r from-primary-500 via-sky-400 to-accent-500 px-4 py-2 text-[11px] font-semibold text-slate-950 shadow-lg hover:brightness-110"
+          >
+            Create version
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Preprocessing Options Modal -->
+  <div
+    id="preprocessing-options-modal"
+    class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
+  >
+    <div class="w-full max-w-2xl rounded-2xl border border-white/10 bg-slate-900 px-6 py-5 shadow-2xl">
+      <div class="mb-3 flex items-center justify-between">
+        <h2 class="text-sm font-semibold text-slate-50">Preprocessing Options</h2>
+        <button
+          type="button"
+          onclick="closePreprocessingOptionsModal()"
+          class="rounded-full border border-white/10 bg-white/5 px-2 py-1 text-xs text-slate-300 hover:bg-white/10"
+        >
+          ✕
+        </button>
+      </div>
+
+      <p class="mb-3 text-[11px] text-slate-400">
+        Preprocessing can decrease training time and increase inference speed.
+      </p>
+
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+        <!-- Auto-Orient -->
+        <button
+          type="button"
+          id="pre-option-auto-orient"
+          onclick="openPreprocessingDetail('auto_orient')"
+          class="flex flex-col rounded-xl border border-primary-500/60 bg-primary-500/10 p-3 text-left hover:bg-primary-500/20"
+        >
+          <div class="mb-2 h-16 w-full rounded-md bg-gradient-to-br from-fuchsia-500 via-sky-500 to-emerald-500"></div>
+          <p class="font-semibold text-slate-50">Auto-Orient</p>
+          <p class="mt-1 text-[11px] text-slate-200">Discard EXIF rotations and standardize pixel ordering.</p>
+        </button>
+
+        <!-- Auto-Adjust Contrast -->
+        <button
+          type="button"
+          id="pre-option-auto-contrast"
+          onclick="openPreprocessingDetail('auto_contrast')"
+          class="flex flex-col rounded-xl border border-primary-500/40 bg-slate-900/80 p-3 text-left hover:bg-slate-800/90"
+        >
+          <div class="mb-2 h-16 w-full rounded-md bg-gradient-to-br from-fuchsia-500 via-indigo-500 to-cyan-500"></div>
+          <p class="font-semibold text-slate-50">Auto-Adjust Contrast</p>
+          <p class="mt-1 text-[11px] text-slate-200">Normalize image contrast for more consistent training.</p>
+        </button>
+
+        <!-- Isolate Objects -->
+        <button
+          type="button"
+          id="pre-option-isolate-objects"
+          onclick="openPreprocessingDetail('isolate_objects')"
+          class="flex flex-col rounded-xl border border-primary-500/40 bg-slate-900/80 p-3 text-left hover:bg-slate-800/90"
+        >
+          <div class="mb-2 h-16 w-full rounded-md bg-gradient-to-br from-amber-500 via-orange-500 to-red-500"></div>
+          <p class="font-semibold text-slate-50">Isolate Objects</p>
+          <p class="mt-1 text-[11px] text-slate-200">Crop and extract bounding boxes into individual images.</p>
+        </button>
+        <div class="flex flex-col rounded-xl border border-white/10 bg-slate-900/80 p-3 opacity-60">
+          <div class="mb-2 h-16 w-full rounded-md bg-slate-800/90"></div>
+          <p class="font-semibold text-slate-200">Upgrade for Dynamic Crop</p>
+          <p class="mt-1 text-[11px] text-slate-400">Advanced cropping strategies.</p>
+        </div>
+        <!-- Grayscale -->
+        <button
+          type="button"
+          id="pre-option-grayscale"
+          onclick="openPreprocessingDetail('grayscale')"
+          class="flex flex-col rounded-xl border border-primary-500/40 bg-slate-900/80 p-3 text-left hover:bg-slate-800/90"
+        >
+          <div class="mb-2 h-16 w-full rounded-md bg-gradient-to-br from-slate-600 via-slate-500 to-slate-400"></div>
+          <p class="font-semibold text-slate-50">Grayscale</p>
+          <p class="mt-1 text-[11px] text-slate-200">Convert images to grayscale.</p>
+        </button>
+
+        <!-- 90° Rotate -->
+        <button
+          type="button"
+          id="pre-option-rotate-90"
+          onclick="openPreprocessingDetail('rotate_90')"
+          class="flex flex-col rounded-xl border border-primary-500/40 bg-slate-900/80 p-3 text-left hover:bg-slate-800/90"
+        >
+          <div class="mb-2 h-16 w-full rounded-md bg-gradient-to-br from-purple-500 via-pink-500 to-rose-500"></div>
+          <p class="font-semibold text-slate-50">90° Rotate</p>
+          <p class="mt-1 text-[11px] text-slate-200">Add 90-degree rotations to help your model be insensitive to camera orientation.</p>
+        </button>
+
+        <!-- Blur -->
+        <button
+          type="button"
+          id="pre-option-blur"
+          onclick="openPreprocessingDetail('blur')"
+          class="flex flex-col rounded-xl border border-primary-500/40 bg-slate-900/80 p-3 text-left hover:bg-slate-800/90"
+        >
+          <div class="mb-2 h-16 w-full rounded-md bg-gradient-to-br from-blue-500 via-indigo-500 to-purple-500"></div>
+          <p class="font-semibold text-slate-50">Blur</p>
+          <p class="mt-1 text-[11px] text-slate-200">Add random Gaussian blur to help your model be more resilient to camera focus.</p>
+        </button>
+      </div>
+
+      <div class="mt-4 flex justify-end">
+        <button
+          type="button"
+          onclick="closePreprocessingOptionsModal()"
+          class="rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-[11px] font-medium text-slate-100 hover:bg-white/10"
+        >
+          Cancel
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Augmentation Options Modal -->
+  <div
+    id="augmentation-options-modal"
+    class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
+  >
+    <div class="w-full max-w-2xl rounded-2xl border border-white/10 bg-slate-900 px-6 py-5 shadow-2xl">
+      <div class="mb-3 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <svg class="h-5 w-5 text-primary-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          <h2 class="text-sm font-semibold text-slate-50">Augmentation Options</h2>
+        </div>
+        <button
+          type="button"
+          onclick="closeAugmentationOptionsModal()"
+          class="rounded-full border border-white/10 bg-white/5 px-2 py-1 text-xs text-slate-300 hover:bg-white/10"
+        >
+          ✕
+        </button>
+      </div>
+
+      <p class="mb-3 text-[11px] text-slate-400">
+        Augmentations create new training examples for your model to learn from.
+      </p>
+
+      <div class="mb-3">
+        <p class="text-[10px] font-semibold text-slate-400 uppercase tracking-wide mb-2">Image Level Augmentations</p>
+        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 text-xs">
+          <!-- Flip -->
+          <button
+            type="button"
+            id="aug-option-flip"
+            onclick="openAugmentationDetail('flip')"
+            class="flex flex-col rounded-xl border border-primary-500/40 bg-slate-900/80 p-3 text-left hover:bg-slate-800/90"
+          >
+            <div class="mb-2 h-16 w-full rounded-md bg-gradient-to-br from-blue-500 via-indigo-500 to-purple-500"></div>
+            <p class="font-semibold text-slate-50">Flip</p>
+            <p class="mt-1 text-[11px] text-slate-200">Horizontal, Vertical</p>
+          </button>
+
+          <!-- 90° Rotate -->
+          <button
+            type="button"
+            id="aug-option-rotate-90"
+            onclick="openAugmentationDetail('rotate_90')"
+            class="flex flex-col rounded-xl border border-primary-500/40 bg-slate-900/80 p-3 text-left hover:bg-slate-800/90"
+          >
+            <div class="mb-2 h-16 w-full rounded-md bg-gradient-to-br from-purple-500 via-pink-500 to-rose-500"></div>
+            <p class="font-semibold text-slate-50">90° Rotate</p>
+            <p class="mt-1 text-[11px] text-slate-200">Clockwise, Counter-clockwise</p>
+          </button>
+
+          <!-- Crop -->
+          <button
+            type="button"
+            id="aug-option-crop"
+            onclick="openAugmentationDetail('crop')"
+            class="flex flex-col rounded-xl border border-primary-500/40 bg-slate-900/80 p-3 text-left hover:bg-slate-800/90"
+          >
+            <div class="mb-2 h-16 w-full rounded-md bg-gradient-to-br from-green-500 via-emerald-500 to-teal-500"></div>
+            <p class="font-semibold text-slate-50">Crop</p>
+            <p class="mt-1 text-[11px] text-slate-200">Random crop</p>
+          </button>
+
+          <!-- Rotation -->
+          <button
+            type="button"
+            id="aug-option-rotation"
+            onclick="openAugmentationDetail('rotation')"
+            class="flex flex-col rounded-xl border border-primary-500/40 bg-slate-900/80 p-3 text-left hover:bg-slate-800/90"
+          >
+            <div class="mb-2 h-16 w-full rounded-md bg-gradient-to-br from-orange-500 via-red-500 to-pink-500"></div>
+            <p class="font-semibold text-slate-50">Rotation</p>
+            <p class="mt-1 text-[11px] text-slate-200">Arbitrary angle</p>
+          </button>
+
+          <!-- Shear -->
+          <button
+            type="button"
+            id="aug-option-shear"
+            onclick="openAugmentationDetail('shear')"
+            class="flex flex-col rounded-xl border border-primary-500/40 bg-slate-900/80 p-3 text-left hover:bg-slate-800/90"
+          >
+            <div class="mb-2 h-16 w-full rounded-md bg-gradient-to-br from-yellow-500 via-amber-500 to-orange-500"></div>
+            <p class="font-semibold text-slate-50">Shear</p>
+            <p class="mt-1 text-[11px] text-slate-200">Skew transformation</p>
+          </button>
+
+          <!-- Grayscale -->
+          <button
+            type="button"
+            id="aug-option-grayscale"
+            onclick="openAugmentationDetail('grayscale')"
+            class="flex flex-col rounded-xl border border-primary-500/40 bg-slate-900/80 p-3 text-left hover:bg-slate-800/90"
+          >
+            <div class="mb-2 h-16 w-full rounded-md bg-gradient-to-br from-slate-600 via-slate-500 to-slate-400"></div>
+            <p class="font-semibold text-slate-50">Grayscale</p>
+            <p class="mt-1 text-[11px] text-slate-200">Convert to grayscale</p>
+          </button>
+
+          <!-- Hue -->
+          <button
+            type="button"
+            id="aug-option-hue"
+            onclick="openAugmentationDetail('hue')"
+            class="flex flex-col rounded-xl border border-primary-500/40 bg-slate-900/80 p-3 text-left hover:bg-slate-800/90"
+          >
+            <div class="mb-2 h-16 w-full rounded-md bg-gradient-to-br from-cyan-500 via-blue-500 to-indigo-500"></div>
+            <p class="font-semibold text-slate-50">Hue</p>
+            <p class="mt-1 text-[11px] text-slate-200">Color shift</p>
+          </button>
+
+          <!-- Saturation -->
+          <button
+            type="button"
+            id="aug-option-saturation"
+            onclick="openAugmentationDetail('saturation')"
+            class="flex flex-col rounded-xl border border-primary-500/40 bg-slate-900/80 p-3 text-left hover:bg-slate-800/90"
+          >
+            <div class="mb-2 h-16 w-full rounded-md bg-gradient-to-br from-pink-500 via-rose-500 to-red-500"></div>
+            <p class="font-semibold text-slate-50">Saturation</p>
+            <p class="mt-1 text-[11px] text-slate-200">Color intensity</p>
+          </button>
+
+          <!-- Brightness -->
+          <button
+            type="button"
+            id="aug-option-brightness"
+            onclick="openAugmentationDetail('brightness')"
+            class="flex flex-col rounded-xl border border-primary-500/40 bg-slate-900/80 p-3 text-left hover:bg-slate-800/90"
+          >
+            <div class="mb-2 h-16 w-full rounded-md bg-gradient-to-br from-yellow-400 via-yellow-300 to-yellow-200"></div>
+            <p class="font-semibold text-slate-50">Brightness</p>
+            <p class="mt-1 text-[11px] text-slate-200">Light adjustment</p>
+          </button>
+
+          <!-- Exposure -->
+          <button
+            type="button"
+            id="aug-option-exposure"
+            onclick="openAugmentationDetail('exposure')"
+            class="flex flex-col rounded-xl border border-primary-500/40 bg-slate-900/80 p-3 text-left hover:bg-slate-800/90"
+          >
+            <div class="mb-2 h-16 w-full rounded-md bg-gradient-to-br from-white via-yellow-100 to-yellow-200"></div>
+            <p class="font-semibold text-slate-50">Exposure</p>
+            <p class="mt-1 text-[11px] text-slate-200">Exposure adjustment</p>
+          </button>
+
+          <!-- Blur -->
+          <button
+            type="button"
+            id="aug-option-blur"
+            onclick="openAugmentationDetail('blur')"
+            class="flex flex-col rounded-xl border border-primary-500/40 bg-slate-900/80 p-3 text-left hover:bg-slate-800/90"
+          >
+            <div class="mb-2 h-16 w-full rounded-md bg-gradient-to-br from-blue-500 via-indigo-500 to-purple-500"></div>
+            <p class="font-semibold text-slate-50">Blur</p>
+            <p class="mt-1 text-[11px] text-slate-200">Gaussian blur</p>
+          </button>
+
+          <!-- Noise -->
+          <button
+            type="button"
+            id="aug-option-noise"
+            onclick="openAugmentationDetail('noise')"
+            class="flex flex-col rounded-xl border border-primary-500/40 bg-slate-900/80 p-3 text-left hover:bg-slate-800/90"
+          >
+            <div class="mb-2 h-16 w-full rounded-md bg-gradient-to-br from-gray-600 via-gray-500 to-gray-400"></div>
+            <p class="font-semibold text-slate-50">Noise</p>
+            <p class="mt-1 text-[11px] text-slate-200">Add noise</p>
+          </button>
+        </div>
+      </div>
+
+      <div class="mt-4 flex justify-end">
+        <button
+          type="button"
+          onclick="closeAugmentationOptionsModal()"
+          class="rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-[11px] font-medium text-slate-100 hover:bg-white/10"
+        >
+          Cancel
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Augmentation Detail Modal (Accordion) -->
+  <div
+    id="augmentation-detail-modal"
+    class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
+  >
+    <div class="w-full max-w-lg rounded-2xl border border-white/10 bg-slate-900 px-6 py-5 shadow-2xl">
+      <div class="mb-3 flex items-center justify-between">
+        <h2 id="aug-detail-title" class="text-sm font-semibold text-slate-50">Augmentation Detail</h2>
+        <button
+          type="button"
+          onclick="closeAugmentationDetailModal()"
+          class="rounded-full border border-white/10 bg-white/5 px-2 py-1 text-xs text-slate-300 hover:bg-white/10"
+        >
+          ✕
+        </button>
+      </div>
+
+      <div class="space-y-3 text-[11px] text-slate-200">
+        <p id="aug-detail-description">
+          Configure this augmentation step.
+        </p>
+        <div id="aug-detail-settings" class="space-y-3">
+          <!-- Settings will be dynamically inserted here -->
+        </div>
+        <div class="rounded-lg bg-slate-800/80 p-3">
+          <p class="text-[11px] font-semibold text-slate-100 mb-1">When should I use this?</p>
+          <p id="aug-detail-tip" class="text-[11px] text-slate-300">
+            Use this augmentation to improve model robustness.
+          </p>
+        </div>
+      </div>
+
+      <div class="mt-4 flex items-center justify-between text-[11px]">
+        <button
+          type="button"
+          onclick="goBackAugmentationDetail()"
+          class="rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] font-medium text-slate-100 hover:bg-white/10"
+        >
+          Go Back
+        </button>
+        <button
+          type="button"
+          onclick="applySelectedAugmentation()"
+          class="rounded-lg bg-gradient-to-r from-primary-500 via-sky-400 to-accent-500 px-4 py-2 text-[11px] font-semibold text-slate-950 shadow-lg hover:brightness-110"
+        >
+          Apply
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Preprocessing Detail Modal -->
+  <div
+    id="preprocessing-detail-modal"
+    class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
+  >
+    <div class="w-full max-w-2xl rounded-2xl border border-white/10 bg-slate-900 px-6 py-5 shadow-2xl">
+      <div class="mb-3 flex items-center justify-between">
+        <h2 id="pre-detail-title" class="text-sm font-semibold text-slate-50">Auto-Orient</h2>
+        <button
+          type="button"
+          onclick="closePreprocessingDetailModal()"
+          class="rounded-full border border-white/10 bg-white/5 px-2 py-1 text-xs text-slate-300 hover:bg-white/10"
+        >
+          ✕
+        </button>
+      </div>
+
+      <div class="grid gap-4 md:grid-cols-2">
+        <div class="rounded-xl bg-slate-800/60 p-3 flex flex-col items-center justify-center gap-2" id="pre-detail-preview-container">
+          <div class="h-24 w-full rounded-lg bg-gradient-to-br from-slate-600 via-slate-500 to-slate-400 flex items-center justify-center text-xs text-slate-300">
+            <span id="pre-detail-original-label">preprocessed</span>
+          </div>
+          <div class="h-24 w-full rounded-lg bg-gradient-to-br from-slate-600 via-slate-500 to-slate-400 flex items-center justify-center text-xs text-slate-300 hidden" id="pre-detail-rotated-1">
+            <span>clockwise</span>
+          </div>
+          <div class="h-24 w-full rounded-lg bg-gradient-to-br from-slate-600 via-slate-500 to-slate-400 flex items-center justify-center text-xs text-slate-300 hidden" id="pre-detail-rotated-2">
+            <span>counter-clockwise</span>
+          </div>
+          <div class="h-24 w-full rounded-lg bg-gradient-to-br from-slate-600 via-slate-500 to-slate-400 flex items-center justify-center text-xs text-slate-300 hidden" id="pre-detail-rotated-3">
+            <span>upside-down</span>
+          </div>
+          <!-- Blur preview (blurred version) -->
+          <div class="h-24 w-full rounded-lg bg-gradient-to-br from-slate-600 via-slate-500 to-slate-400 flex items-center justify-center text-xs text-slate-300 hidden" id="pre-detail-blurred">
+            <span id="pre-detail-blurred-label">blurred</span>
+          </div>
+        </div>
+        <div class="space-y-3 text-[11px] text-slate-200">
+          <p id="pre-detail-description">
+            Discard EXIF rotations and standardize pixel ordering.
+          </p>
+          <div id="pre-detail-settings" class="hidden space-y-3">
+            <!-- Grayscale percentage slider -->
+            <div id="grayscale-percentage-setting" class="hidden">
+              <label class="block text-[11px] font-medium text-slate-200 mb-2">
+                Percent of Outputted Images to Grayscale
+              </label>
+              <div class="relative">
+                <input
+                  type="range"
+                  id="grayscale-percentage-slider"
+                  min="0"
+                  max="100"
+                  value="15"
+                  class="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-primary-500"
+                  oninput="updateGrayscalePercentage(this.value)"
+                />
+                <div class="absolute top-0 right-0 -mt-6 bg-primary-500 text-white text-[10px] font-semibold px-2 py-0.5 rounded" id="grayscale-percentage-value">
+                  15%
+                </div>
+              </div>
+            </div>
+            
+            <!-- 90° Rotation checkboxes -->
+            <div id="rotate-90-settings" class="hidden space-y-2">
+              <p class="text-[11px] text-slate-300 mb-2">Add 90-degree rotations to help your model be insensitive to camera orientation.</p>
+              <div class="space-y-2">
+                <label class="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    id="rotate-90-clockwise"
+                    checked
+                    class="h-4 w-4 rounded border-white/20 bg-slate-800 text-primary-500 focus:ring-primary-500"
+                  />
+                  <span class="text-[11px] text-slate-200">Clockwise</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    id="rotate-90-counter-clockwise"
+                    checked
+                    class="h-4 w-4 rounded border-white/20 bg-slate-800 text-primary-500 focus:ring-primary-500"
+                  />
+                  <span class="text-[11px] text-slate-200">Counter-Clockwise</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    id="rotate-90-upside-down"
+                    checked
+                    class="h-4 w-4 rounded border-white/20 bg-slate-800 text-primary-500 focus:ring-primary-500"
+                  />
+                  <span class="text-[11px] text-slate-200">Upside Down</span>
+                </label>
+              </div>
+            </div>
+            
+            <!-- Isolate Objects settings -->
+            <div id="isolate-objects-settings" class="hidden space-y-2">
+              <p class="text-[11px] text-slate-300 mb-2">Crop and extract bounding boxes into individual images. (Converts an object detection dataset into a classification dataset.)</p>
+              <div class="rounded-lg bg-slate-800/80 p-3 border border-amber-500/20">
+                <p class="text-[11px] text-amber-200">Each annotated bounding box will be extracted as a separate image file.</p>
+              </div>
+            </div>
+            
+            <!-- Blur settings -->
+            <div id="blur-settings" class="hidden space-y-3">
+              <p class="text-[11px] text-slate-300 mb-2">
+                Add random Gaussian blur to help your model be more resilient to camera focus.
+              </p>
+              <div class="space-y-2">
+                <label class="block text-[11px] font-medium text-slate-200 mb-2">
+                  Blur Intensity
+                </label>
+                <div class="relative">
+                  <input
+                    type="range"
+                    id="blur-intensity-slider"
+                    min="2.5"
+                    max="25"
+                    step="0.5"
+                    value="2.5"
+                    class="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-primary-500"
+                    oninput="updateBlurIntensity(this.value)"
+                  />
+                  <div class="flex justify-between text-[10px] text-slate-400 mt-1">
+                    <span>2.5px</span>
+                    <span>25px</span>
+                  </div>
+                  <div class="absolute top-0 right-0 -mt-6 bg-primary-500 text-white text-[10px] font-semibold px-2 py-0.5 rounded" id="blur-intensity-value">
+                    2.5px
+                  </div>
+                </div>
+              </div>
+              <div class="rounded-lg bg-slate-800/80 p-3 border border-primary-500/20">
+                <p class="text-[11px] text-primary-200">
+                  <span class="font-semibold">When should I use Random Blur?</span>
+                  <a href="https://blog.roboflow.com/preprocessing-augmentation/" target="_blank" class="underline ml-1">
+                    If your subjects in-the-wild might not be in focus or your model is overfitting on hard edges.
+                  </a>
+                  <span class="text-slate-400 ml-1">via Roboflow Blog</span>
+                </p>
+              </div>
+            </div>
+            
+            <!-- Auto-Adjust Contrast settings -->
+            <div id="auto-contrast-settings" class="hidden space-y-3">
+              <p class="text-[11px] text-slate-300 mb-2">
+                Boosts contrast based on the image's histogram to improve normalization and line detection in varying lighting conditions.
+              </p>
+              <div class="flex items-center gap-2">
+                <label for="auto-contrast-type-select" class="text-[11px] font-medium text-slate-200 whitespace-nowrap">Type:</label>
+                <div class="relative w-full">
+                  <select
+                    id="auto-contrast-type-select"
+                    class="block w-full rounded-md border border-white/10 bg-slate-950 py-1.5 pl-3 pr-10 text-[11px] text-slate-300 focus:border-primary-500 focus:ring-primary-500"
+                  >
+                    <option value="autocontrast">Auto Contrast (PIL)</option>
+                    <option value="histogram_equalization">Histogram Equalization</option>
+                  </select>
+                  <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2">
+                    <svg class="h-4 w-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                    </svg>
+                  </div>
+                </div>
+              </div>
+              <div class="rounded-lg bg-slate-800/80 p-3 border border-primary-500/20">
+                <p class="text-[11px] text-primary-200">
+                  <span class="font-semibold">Why should I use contrast as a preprocessing step?</span>
+                  <a href="https://blog.roboflow.com/preprocessing-augmentation/" target="_blank" class="underline ml-1">
+                    To help your model better detect edges.
+                  </a>
+                  <span class="text-slate-400 ml-1">via Roboflow Blog</span>
+                </p>
+              </div>
+            </div>
+          </div>
+          <div class="rounded-lg bg-slate-800/80 p-3">
+            <p class="text-[11px] font-semibold text-slate-100 mb-1">When should I use this?</p>
+            <p id="pre-detail-tip" class="text-[11px] text-slate-300">
+              Almost always. Auto-orient keeps rotated camera images consistent.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-4 flex items-center justify-between text-[11px]">
+        <button
+          type="button"
+          onclick="goBackPreprocessingDetail()"
+          class="rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] font-medium text-slate-100 hover:bg-white/10"
+        >
+          Go Back
+        </button>
+        <button
+          type="button"
+          onclick="applySelectedPreprocessing()"
+          class="rounded-lg bg-gradient-to-r from-primary-500 via-sky-400 to-accent-500 px-4 py-2 text-[11px] font-semibold text-slate-950 shadow-lg hover:brightness-110"
+        >
+          Apply
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Export Format Modal -->
+  <div
+    id="export-format-modal"
+    class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
+  >
+    <div class="w-full max-w-md rounded-2xl border border-white/10 bg-slate-900 px-6 py-5 shadow-2xl">
+      <div class="mb-4 flex items-center justify-between">
+        <div>
+          <h2 class="text-sm font-semibold text-slate-50">Export dataset</h2>
+          <p class="mt-1 text-[11px] text-slate-400">
+            Choose the format for your dataset export.
+          </p>
+        </div>
+        <button
+          type="button"
+          onclick="closeExportFormatModal()"
+          class="rounded-full border border-white/10 bg-white/5 px-2 py-1 text-xs text-slate-300 hover:bg-white/10"
+        >
+          ✕
+        </button>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <button
+          onclick="selectExportFormat('yolo_v8')"
+          class="w-full flex items-center justify-between rounded-xl border border-white/10 bg-slate-800/60 p-4 hover:bg-slate-800/80 hover:border-primary-500/50 transition"
+        >
+          <div class="flex items-center gap-3">
+            <div class="h-10 w-10 rounded-lg bg-gradient-to-tr from-primary-500 to-sky-400 flex items-center justify-center text-sm font-bold text-slate-950">
+              Y8
+            </div>
+            <div class="text-left">
+              <p class="font-medium text-slate-100">YOLOv8</p>
+              <p class="text-[11px] text-slate-400 mt-0.5">Standard YOLO format for v8 models</p>
+            </div>
+          </div>
+          <input
+            type="radio"
+            name="export-format"
+            value="yolo_v8"
+            class="h-4 w-4 text-primary-500 focus:ring-primary-500"
+            checked
+          />
+        </button>
+
+        <button
+          onclick="selectExportFormat('yolo_v11')"
+          class="w-full flex items-center justify-between rounded-xl border border-white/10 bg-slate-800/60 p-4 hover:bg-slate-800/80 hover:border-primary-500/50 transition"
+        >
+          <div class="flex items-center gap-3">
+            <div class="h-10 w-10 rounded-lg bg-gradient-to-tr from-sky-500 to-accent-500 flex items-center justify-center text-sm font-bold text-slate-950">
+              Y11
+            </div>
+            <div class="text-left">
+              <p class="font-medium text-slate-100">YOLOv11</p>
+              <p class="text-[11px] text-slate-400 mt-0.5">Latest YOLO format for v11 models</p>
+            </div>
+          </div>
+          <input
+            type="radio"
+            name="export-format"
+            value="yolo_v11"
+            class="h-4 w-4 text-primary-500 focus:ring-primary-500"
+          />
+        </button>
+
+        <button
+          onclick="selectExportFormat('coco')"
+          class="w-full flex items-center justify-between rounded-xl border border-white/10 bg-slate-800/60 p-4 hover:bg-slate-800/80 hover:border-primary-500/50 transition"
+        >
+          <div class="flex items-center gap-3">
+            <div class="h-10 w-10 rounded-lg bg-gradient-to-tr from-accent-500 to-emerald-400 flex items-center justify-center text-sm font-bold text-slate-950">
+              CO
+            </div>
+            <div class="text-left">
+              <p class="font-medium text-slate-100">COCO</p>
+              <p class="text-[11px] text-slate-400 mt-0.5">COCO JSON format for general use</p>
+            </div>
+          </div>
+          <input
+            type="radio"
+            name="export-format"
+            value="coco"
+            class="h-4 w-4 text-primary-500 focus:ring-primary-500"
+          />
+        </button>
+      </div>
+
+      <div class="mt-4 flex items-center justify-end gap-2">
+        <button
+          type="button"
+          onclick="closeExportFormatModal()"
+          class="rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-[11px] font-medium text-slate-100 hover:bg-white/10"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          onclick="confirmExportFormat()"
+          class="rounded-lg bg-gradient-to-r from-primary-500 via-sky-400 to-accent-500 px-4 py-2 text-[11px] font-semibold text-slate-950 shadow-lg hover:brightness-110"
+        >
+          Export
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Upload Model Modal -->
+  <div
+    id="upload-model-modal"
+    class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
+    onclick="if (event.target === this && !event.defaultPrevented) { event.preventDefault(); closeUploadModelModal(); }"
+    onkeydown="if (event.key === 'Escape') { event.preventDefault(); closeUploadModelModal(); }"
+  >
+    <div class="w-full max-w-lg rounded-2xl border border-white/10 bg-slate-900 px-6 py-5 shadow-2xl" onclick="event.stopPropagation()">
+      <div class="mb-4 flex items-center justify-between">
+        <div>
+          <h2 class="text-sm font-semibold text-slate-50">Upload Model</h2>
+          <p class="mt-1 text-[11px] text-slate-400">
+            Upload a PyTorch (.pt) model file for inference and fine-tuning
+          </p>
+        </div>
+        <button
+          type="button"
+          onclick="closeUploadModelModal()"
+          class="rounded-full border border-white/10 bg-white/5 px-2 py-1 text-xs text-slate-300 hover:bg-white/10"
+        >
+          ✕
+        </button>
+      </div>
+
+      <form onsubmit="event.preventDefault(); return false;" class="space-y-4 text-xs">
+        <!-- File Selection -->
+        <div class="rounded-xl border border-white/10 bg-slate-900/60 p-4">
+          <label class="block text-[11px] font-medium text-slate-200 mb-2">Model File</label>
+          <div class="flex items-center gap-3">
+            <input
+              type="file"
+              id="upload-model-file-input"
+              accept=".pt"
+              class="hidden"
+              onchange="handleModelFileSelect(event)"
+            />
+            <button
+              type="button"
+              onclick="document.getElementById('upload-model-file-input').click()"
+              class="inline-flex items-center rounded-lg border border-primary-500/40 bg-primary-500/15 px-3 py-2 text-xs font-medium text-primary-200 hover:bg-primary-500/25"
+            >
+              📁 Choose File
+            </button>
+            <span id="upload-model-filename" class="text-xs text-slate-400 flex-1 truncate">
+              No file selected
+            </span>
+          </div>
+          <p class="text-[10px] text-slate-500 mt-2">Select a .pt model file (PyTorch format)</p>
+        </div>
+
+        <!-- Model Name -->
+        <div class="space-y-1">
+          <label class="block text-[11px] font-medium text-slate-200">Model Name *</label>
+          <input
+            type="text"
+            id="upload-model-name"
+            placeholder="e.g., my-custom-model, best-detector"
+            class="w-full rounded-lg border border-white/10 bg-slate-800/80 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-primary-500 focus:outline-none"
+            required
+            onkeydown="if (event.key === 'Enter') { event.preventDefault(); return false; }"
+            autocomplete="off"
+          />
+          <p class="text-[10px] text-slate-500">A descriptive name for your model</p>
+        </div>
+
+        <!-- Architecture -->
+        <div class="space-y-1">
+          <label class="block text-[11px] font-medium text-slate-200">Architecture *</label>
+          <select
+            id="upload-model-architecture"
+            class="w-full rounded-lg border border-white/10 bg-slate-800/80 px-3 py-2 text-xs text-slate-100 focus:border-primary-500 focus:outline-none"
+            required
+          >
+            <optgroup label="YOLOv11">
+              <option value="yolo11n">YOLOv11 Nano (yolo11n) - Fastest, smallest</option>
+              <option value="yolo11s">YOLOv11 Small (yolo11s) - Balanced</option>
+              <option value="yolo11m" selected>YOLOv11 Medium (yolo11m) - Recommended</option>
+              <option value="yolo11l">YOLOv11 Large (yolo11l) - More accurate</option>
+              <option value="yolo11x">YOLOv11 XLarge (yolo11x) - Most accurate</option>
+            </optgroup>
+            <optgroup label="YOLOv8">
+              <option value="yolov8n">YOLOv8 Nano (yolov8n)</option>
+              <option value="yolov8s">YOLOv8 Small (yolov8s)</option>
+              <option value="yolov8m">YOLOv8 Medium (yolov8m)</option>
+              <option value="yolov8l">YOLOv8 Large (yolov8l)</option>
+              <option value="yolov8x">YOLOv8 XLarge (yolov8x)</option>
+            </optgroup>
+            <optgroup label="YOLOv5">
+              <option value="yolov5n">YOLOv5 Nano (yolov5n)</option>
+              <option value="yolov5s">YOLOv5 Small (yolov5s)</option>
+              <option value="yolov5m">YOLOv5 Medium (yolov5m)</option>
+              <option value="yolov5l">YOLOv5 Large (yolov5l)</option>
+              <option value="yolov5x">YOLOv5 XLarge (yolov5x)</option>
+            </optgroup>
+            <optgroup label="Other">
+              <option value="custom">Custom / Other</option>
+            </optgroup>
+          </select>
+          <p class="text-[10px] text-slate-500">Select the model architecture or choose "Custom" for other models</p>
+        </div>
+
+        <!-- Description -->
+        <div class="space-y-1">
+          <label class="block text-[11px] font-medium text-slate-200">Description (Optional)</label>
+          <textarea
+            id="upload-model-description"
+            rows="2"
+            placeholder="e.g., Trained on custom dataset, fine-tuned for specific use case..."
+            class="w-full rounded-lg border border-white/10 bg-slate-800/80 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-primary-500 focus:outline-none resize-none"
+          ></textarea>
+          <p class="text-[10px] text-slate-500">Additional information about this model</p>
+        </div>
+
+        <!-- Info Box -->
+        <div class="rounded-xl border border-blue-500/20 bg-blue-900/20 p-3">
+          <p class="text-[11px] font-medium text-blue-200 mb-1">ℹ️ Model Requirements</p>
+          <ul class="text-[10px] text-blue-100 space-y-1 list-disc list-inside">
+            <li>File must be in PyTorch (.pt) format</li>
+            <li>Model should be compatible with Ultralytics YOLO</li>
+            <li>Maximum file size: 25 MB</li>
+            <li>Model will be available for auto-annotation and fine-tuning</li>
+          </ul>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button
+            type="button"
+            onclick="closeUploadModelModal()"
+            class="rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-[11px] font-medium text-slate-100 hover:bg-white/10"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            id="confirm-upload-model-btn"
+            onclick="confirmModelUpload()"
+            class="rounded-lg bg-gradient-to-r from-primary-500 via-sky-400 to-accent-500 px-4 py-2 text-[11px] font-semibold text-slate-950 shadow-lg hover:brightness-110"
+          >
+            📤 Upload Model
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Fine Tune Modal -->
+  <div
+    id="fine-tune-modal"
+    class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
+  >
+    <div class="w-full max-w-lg rounded-2xl border border-white/10 bg-slate-900 px-6 py-5 shadow-2xl">
+      <div class="mb-4 flex items-center justify-between">
+        <div>
+          <h2 class="text-sm font-semibold text-slate-50">Fine-tune Model</h2>
+          <p class="mt-1 text-[11px] text-slate-400">
+            Train a model on this dataset version to improve accuracy.
+          </p>
+        </div>
+        <button
+          type="button"
+          onclick="closeFineTuneModal()"
+          class="rounded-full border border-white/10 bg-white/5 px-2 py-1 text-xs text-slate-300 hover:bg-white/10"
+        >
+          ✕
+        </button>
+      </div>
+
+      <div class="space-y-4 text-xs">
+        <div class="rounded-xl border border-emerald-500/20 bg-emerald-900/20 p-3">
+          <p class="text-[11px] font-medium text-emerald-200 mb-1">Dataset Version</p>
+          <p class="text-xs text-emerald-50" id="fine-tune-version-name">-</p>
+        </div>
+
+        <div class="rounded-xl border border-white/10 bg-slate-900/60 p-3">
+          <p class="text-[11px] font-medium text-slate-200 mb-2">Base Model</p>
+          <div class="space-y-2">
+            <label class="flex items-center gap-2 text-[11px] text-slate-300">
+              <input
+                type="radio"
+                name="model-source"
+                id="use-uploaded-model"
+                value="uploaded"
+                checked
+                class="h-3 w-3 text-emerald-500 focus:ring-emerald-500"
+                onchange="toggleModelSource()"
+              />
+              <span>Use uploaded model (latest)</span>
+            </label>
+            <label class="flex items-center gap-2 text-[11px] text-slate-300">
+              <input
+                type="radio"
+                name="model-source"
+                id="use-pretrained-model"
+                value="pretrained"
+                class="h-3 w-3 text-emerald-500 focus:ring-emerald-500"
+                onchange="toggleModelSource()"
+              />
+              <span>Use pretrained architecture</span>
+            </label>
+          </div>
+          <div id="pretrained-arch-select" class="hidden mt-3">
+            <label class="block text-[11px] font-medium text-slate-200 mb-1">Architecture</label>
+            <select
+              id="fine-tune-pretrained-arch"
+              class="w-full rounded-lg border border-white/10 bg-slate-800/80 px-3 py-2 text-xs text-slate-100 focus:border-emerald-500 focus:outline-none"
+            >
+              <option value="yolo11n">YOLOv11 Nano (yolo11n) - Fastest</option>
+              <option value="yolo11s">YOLOv11 Small (yolo11s)</option>
+              <option value="yolo11m" selected>YOLOv11 Medium (yolo11m) - Recommended</option>
+              <option value="yolo11l">YOLOv11 Large (yolo11l)</option>
+              <option value="yolo11x">YOLOv11 XLarge (yolo11x) - Most Accurate</option>
+              <option value="yolo8n">YOLOv8 Nano (yolo8n)</option>
+              <option value="yolo8s">YOLOv8 Small (yolo8s)</option>
+              <option value="yolo8m">YOLOv8 Medium (yolo8m)</option>
+              <option value="yolo8l">YOLOv8 Large (yolo8l)</option>
+              <option value="yolo8x">YOLOv8 XLarge (yolo8x)</option>
+            </select>
+            <p class="text-[10px] text-slate-500 mt-1">Pretrained weights will be downloaded automatically</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div class="space-y-1">
+            <label class="block text-[11px] font-medium text-slate-200">Epochs</label>
+            <input
+              id="fine-tune-epochs"
+              type="number"
+              min="1"
+              max="1000"
+              value="50"
+              class="w-full rounded-lg border border-white/10 bg-slate-800/80 px-3 py-2 text-xs text-slate-100 focus:border-emerald-500 focus:outline-none"
+            />
+            <p class="text-[10px] text-slate-500">Number of training epochs</p>
+          </div>
+
+          <div class="space-y-1">
+            <label class="block text-[11px] font-medium text-slate-200">Image Size</label>
+            <input
+              id="fine-tune-imgsz"
+              type="number"
+              min="64"
+              max="2048"
+              step="32"
+              value="500"
+              class="w-full rounded-lg border border-white/10 bg-slate-800/80 px-3 py-2 text-xs text-slate-100 focus:border-emerald-500 focus:outline-none"
+            />
+            <p class="text-[10px] text-slate-500">Training image size (pixels)</p>
+          </div>
+
+          <div class="space-y-1">
+            <label class="block text-[11px] font-medium text-slate-200">Batch Size</label>
+            <input
+              id="fine-tune-batch"
+              type="number"
+              min="1"
+              max="128"
+              value="16"
+              class="w-full rounded-lg border border-white/10 bg-slate-800/80 px-3 py-2 text-xs text-slate-100 focus:border-emerald-500 focus:outline-none"
+            />
+            <p class="text-[10px] text-slate-500">Batch size for training</p>
+          </div>
+
+          <div class="space-y-1">
+            <label class="block text-[11px] font-medium text-slate-200">Learning Rate</label>
+            <input
+              id="fine-tune-lr0"
+              type="number"
+              min="0.0001"
+              max="1"
+              step="0.0001"
+              value="0.01"
+              class="w-full rounded-lg border border-white/10 bg-slate-800/80 px-3 py-2 text-xs text-slate-100 focus:border-emerald-500 focus:outline-none"
+            />
+            <p class="text-[10px] text-slate-500">Initial learning rate</p>
+          </div>
+        </div>
+
+        <div class="space-y-1">
+          <label class="block text-[11px] font-medium text-slate-200">Model Name</label>
+          <input
+            id="fine-tune-model-name"
+            type="text"
+            placeholder="e.g., fine-tuned-v1, improved-model"
+            class="w-full rounded-lg border border-white/10 bg-slate-800/80 px-3 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none"
+          />
+          <p class="text-[10px] text-slate-500">Name for the fine-tuned model</p>
+        </div>
+
+        <div class="rounded-xl border border-yellow-500/20 bg-yellow-900/20 p-3">
+          <p class="text-[11px] font-medium text-yellow-200 mb-1">⚠️ Training Notice</p>
+          <p class="text-[10px] text-yellow-100">
+            Training may take several minutes to hours depending on dataset size and epochs. 
+            The page will show progress and notify you when complete.
+          </p>
+        </div>
+
+        <div class="mt-2 flex items-center justify-end gap-2">
+          <button
+            type="button"
+            onclick="closeFineTuneModal()"
+            class="rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-[11px] font-medium text-slate-100 hover:bg-white/10"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onclick="startFineTune()"
+            class="rounded-lg bg-gradient-to-r from-emerald-500 via-green-400 to-teal-500 px-4 py-2 text-[11px] font-semibold text-slate-950 shadow-lg hover:brightness-110"
+          >
+            🚀 Start Training
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const projectId = {{ project.id }};
+    const dropZone = document.getElementById('drop-zone');
+    const fileInput = document.getElementById('file-input');
+    let imagesGrid = document.getElementById('images-grid');
+    const uploadProgress = document.getElementById('upload-progress');
+    const imageCount = document.getElementById('image-count');
+
+    // Drag and drop handlers
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.classList.add('border-primary-500', 'bg-primary-900/20');
+    });
+
+    dropZone.addEventListener('dragleave', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('border-primary-500', 'bg-primary-900/20');
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('border-primary-500', 'bg-primary-900/20');
+      const files = Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('image/'));
+      if (files.length > 0) {
+        uploadFiles(files);
+      }
+    });
+
+    // File input change handler
+    fileInput.addEventListener('change', (e) => {
+      const files = Array.from(e.target.files).filter(f => f.type.startsWith('image/'));
+      if (files.length > 0) {
+        uploadFiles(files);
+      }
+    });
+
+    // Upload function
+    async function uploadFiles(files) {
+      uploadProgress.classList.remove('hidden');
+      dropZone.classList.add('hidden');
+      
+      if (!imagesGrid) {
+        // Create images grid if it doesn't exist
+        const container = dropZone.parentElement;
+        const newGrid = document.createElement('div');
+        newGrid.id = 'images-grid';
+        newGrid.className = 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3';
+        container.insertBefore(newGrid, dropZone);
+        imagesGrid = newGrid;
+      }
+
+      let successCount = 0;
+      let errorCount = 0;
+
+      for (const file of files) {
+        const formData = new FormData();
+        formData.append('file', file);
+
+        try {
+          const response = await fetch(`/projects/${projectId}/upload`, {
+            method: 'POST',
+            body: formData,
+          });
+
+          const data = await response.json();
+
+          if (response.ok && data.success) {
+            // Add image to Images grid
+            const imgDiv = document.createElement('div');
+            imgDiv.className = 'group relative aspect-square rounded-lg overflow-hidden border border-white/10 bg-slate-900/60';
+            imgDiv.innerHTML = `
+              <img
+                src="${data.image.url}"
+                alt="${data.image.filename}"
+                class="w-full h-full object-cover"
+                loading="lazy"
+              />
+              <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity">
+                <div class="absolute bottom-0 left-0 right-0 p-2">
+                  <p class="text-[10px] text-white truncate font-medium">
+                    ${data.image.filename}
+                  </p>
+                </div>
+              </div>
+            `;
+            imagesGrid.appendChild(imgDiv);
+
+            // Also add image to Annotation Studio grid if present
+            try {
+              addImageToAnnotationGrid?.(data.image);
+            } catch (e) {
+              console.error('Failed to update annotation grid:', e);
+            }
+
+            successCount++;
+          } else {
+            console.error('Upload failed:', data.error || 'Unknown error');
+            errorCount++;
+          }
+        } catch (error) {
+          console.error('Upload error:', error);
+          errorCount++;
+        }
+      }
+
+      uploadProgress.classList.add('hidden');
+      
+      // Update image count
+      const currentCount = parseInt(imageCount.textContent.match(/\d+/)?.[0] || '0');
+      const newCount = currentCount + successCount;
+      if (newCount > 0) {
+        imageCount.textContent = `${newCount} image${newCount !== 1 ? 's' : ''} uploaded`;
+      }
+
+      // Show success/error message
+      if (successCount > 0 && window.showToast) {
+        window.showToast(
+          `Successfully uploaded ${successCount} image${successCount !== 1 ? 's' : ''}.`,
+          'success'
+        );
+      }
+      if (errorCount > 0 && window.showToast) {
+        window.showToast(
+          `Failed to upload ${errorCount} image${errorCount !== 1 ? 's' : ''}.`,
+          'error'
+        );
+      }
+
+      // Reset file input
+      fileInput.value = '';
+    }
+    
+    function addImageToAnnotationGrid(image) {
+      const annotationContainer = document.getElementById('content-annotation');
+      if (!annotationContainer) return;
+
+      let annotationGrid = document.getElementById('annotation-images-grid');
+      const emptyState = document.getElementById('annotation-empty-state');
+
+      // Hide empty state if it exists
+      if (emptyState) {
+        emptyState.classList.add('hidden');
+      }
+
+      // Lazily create grid if it doesn't exist yet
+      if (!annotationGrid) {
+        annotationGrid = document.createElement('div');
+        annotationGrid.id = 'annotation-images-grid';
+        annotationGrid.className = 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3';
+
+        // Insert after the header block (first child) if possible
+        const header = annotationContainer.querySelector('div.flex.items-center.justify-between');
+        if (header && header.nextSibling) {
+          annotationContainer.insertBefore(annotationGrid, header.nextSibling);
+        } else {
+          annotationContainer.appendChild(annotationGrid);
+        }
+      }
+
+      const card = document.createElement('div');
+      card.className = 'group relative aspect-square rounded-lg overflow-hidden border border-white/10 bg-slate-900/60 cursor-pointer hover:border-primary-500/50 transition';
+      card.onclick = () => openAnnotationEditor(image.id, image.file_path, image.filename);
+      card.innerHTML = `
+        <div class="absolute top-2 left-2 z-10">
+          <span
+            class="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold border bg-slate-900/80 text-slate-200 border-white/20"
+          >
+            Needs labels
+          </span>
+        </div>
+        <img
+          src="${image.url}"
+          alt="${image.filename}"
+          class="w-full h-full object-cover"
+          loading="lazy"
+        />
+        <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity">
+          <div class="absolute bottom-0 left-0 right-0 p-2">
+            <p class="text-[10px] text-white truncate font-medium">
+              ${image.filename}
+            </p>
+            <p class="text-[9px] text-slate-300 mt-0.5">Click to annotate</p>
+          </div>
+        </div>
+      `;
+
+      // Prepend so newest images appear first
+      annotationGrid.prepend(card);
+    }
+    
+    function openManageClassesModal() {
+      // This now just opens the nicer modal in the Annotation Studio tab
+      const modal = document.getElementById('manage-classes-modal');
+      if (!modal) return;
+      modal.classList.remove('hidden');
+      loadClasses?.();
+    }
+
+    // Tab switching functionality
+    function switchTab(tabName) {
+      // Hide all tab contents
+      document.querySelectorAll('.tab-content').forEach(content => {
+        content.classList.add('hidden');
+      });
+      
+      // Remove active state from all tabs
+      document.querySelectorAll('.tab-button').forEach(button => {
+        button.classList.remove('bg-white', 'text-slate-900', 'font-semibold');
+        button.classList.add('text-slate-200');
+      });
+      
+      // Show selected tab content
+      const content = document.getElementById(`content-${tabName}`);
+      if (content) {
+        content.classList.remove('hidden');
+      }
+      
+      // Activate selected tab button
+      const button = document.getElementById(`tab-${tabName}`);
+      if (button) {
+        button.classList.add('bg-white', 'text-slate-900', 'font-semibold');
+        button.classList.remove('text-slate-200');
+      }
+    }
+
+    // Initialize: show tab based on URL (?tab=annotation, etc.), default to images
+    (function initTabsFromUrl() {
+      const params = new URLSearchParams(window.location.search);
+      const tab = params.get('tab') || 'images';
+      const validTabs = ['images', 'annotation', 'models', 'datasets', 'exports'];
+      const initialTab = validTabs.includes(tab) ? tab : 'images';
+      switchTab(initialTab);
+    })();
+
+    // Annotation editor function
+    function openAnnotationEditor(imageId, filePath, filename) {
+      window.location.href = `/projects/${projectId}/images/${imageId}/annotate`;
+    }
+
+    // Dataset version modal
+    function openDatasetVersionModal() {
+      const modal = document.getElementById('dataset-version-modal');
+      if (!modal) return;
+
+      // Reset fields to sensible defaults
+      document.getElementById('dv-name').value = 'v1';
+      document.getElementById('dv-description').value = '';
+
+      // Default preprocessing: auto-orient + auto-contrast enabled
+      window.dvPreprocessing = {
+        auto_orient: true,
+        auto_contrast: true,
+        auto_contrast_type: 'autocontrast',  // Default to autocontrast
+      };
+      // Initialize augmentation steps
+      window.dvAugmentation = [];
+      renderPreprocessingSummary();
+      renderAugmentationSummary();
+      renderAugmentationSteps();
+
+      modal.classList.remove('hidden');
+    }
+
+    function closeDatasetVersionModal() {
+      const modal = document.getElementById('dataset-version-modal');
+      if (modal) {
+        modal.classList.add('hidden');
+      }
+    }
+
+    // Preprocessing UI helpers
+    function renderPreprocessingSummary() {
+      const summaryEl = document.getElementById('dv-preprocessing-summary');
+      if (!summaryEl) return;
+
+      const config = window.dvPreprocessing || {};
+      const enabled = [];
+      if (config.auto_orient) enabled.push('Auto-Orient');
+      if (config.auto_contrast) enabled.push('Auto-Adjust Contrast');
+      if (config.grayscale) enabled.push('Grayscale');
+      if (config.rotate_90_enabled) enabled.push('90° Rotate');
+      if (config.isolate_objects) enabled.push('Isolate Objects');
+      if (config.blur) enabled.push('Blur');
+
+      if (!enabled.length) {
+        summaryEl.textContent = 'No preprocessing steps selected.';
+      } else {
+        summaryEl.textContent = enabled.join(', ') + ' enabled.';
+      }
+
+      // Also update option tile styles if the modal is open
+      const autoOrientBtn = document.getElementById('pre-option-auto-orient');
+      const autoContrastBtn = document.getElementById('pre-option-auto-contrast');
+      const grayscaleBtn = document.getElementById('pre-option-grayscale');
+
+      if (autoOrientBtn) {
+        const active = !!config.auto_orient;
+        autoOrientBtn.classList.toggle('ring-2', active);
+        autoOrientBtn.classList.toggle('ring-primary-400', active);
+        autoOrientBtn.classList.toggle('opacity-100', active);
+      }
+
+      if (autoContrastBtn) {
+        const active = !!config.auto_contrast;
+        autoContrastBtn.classList.toggle('ring-2', active);
+        autoContrastBtn.classList.toggle('ring-primary-300', active);
+        autoContrastBtn.classList.toggle('opacity-100', active);
+      }
+
+      if (grayscaleBtn) {
+        const active = !!config.grayscale;
+        grayscaleBtn.classList.toggle('border-primary-500/60', active);
+        grayscaleBtn.classList.toggle('bg-primary-500/10', active);
+        grayscaleBtn.classList.toggle('opacity-100', active);
+      }
+      const rotate90Btn = document.getElementById('pre-option-rotate-90');
+      if (rotate90Btn) {
+        const active = config.rotate_90_enabled;
+        rotate90Btn.classList.toggle('border-primary-500/60', active);
+        rotate90Btn.classList.toggle('bg-primary-500/10', active);
+        rotate90Btn.classList.toggle('opacity-100', active);
+      }
+      const isolateObjectsBtn = document.getElementById('pre-option-isolate-objects');
+      if (isolateObjectsBtn) {
+        const active = config.isolate_objects;
+        isolateObjectsBtn.classList.toggle('border-primary-500/60', active);
+        isolateObjectsBtn.classList.toggle('bg-primary-500/10', active);
+        isolateObjectsBtn.classList.toggle('opacity-100', active);
+      }
+    }
+
+    function openPreprocessingOptionsModal() {
+      document.getElementById('preprocessing-options-modal')?.classList.remove('hidden');
+      renderPreprocessingSummary();
+    }
+
+    function closePreprocessingOptionsModal() {
+      document.getElementById('preprocessing-options-modal')?.classList.add('hidden');
+    }
+
+    let pendingPreKey = null;
+
+    function openPreprocessingDetail(key) {
+      pendingPreKey = key;
+      const modal = document.getElementById('preprocessing-detail-modal');
+      if (!modal) return;
+
+      const titleEl = document.getElementById('pre-detail-title');
+      const descEl = document.getElementById('pre-detail-description');
+      const tipEl = document.getElementById('pre-detail-tip');
+
+      const settingsEl = document.getElementById('pre-detail-settings');
+      const originalLabelEl = document.getElementById('pre-detail-original-label');
+      const processedLabelEl = document.getElementById('pre-detail-processed-label');
+      const grayscaleSettingEl = document.getElementById('grayscale-percentage-setting');
+      const autoContrastSettingEl = document.getElementById('auto-contrast-settings');
+      const blurSettingEl = document.getElementById('blur-settings');
+      
+      // Hide all settings by default
+      if (settingsEl) settingsEl.classList.add('hidden');
+      if (grayscaleSettingEl) grayscaleSettingEl.classList.add('hidden');
+      if (autoContrastSettingEl) autoContrastSettingEl.classList.add('hidden');
+      if (blurSettingEl) blurSettingEl.classList.add('hidden');
+      
+      if (key === 'auto_contrast') {
+        titleEl.textContent = 'Auto-Adjust Contrast';
+        descEl.textContent = 'Boosts contrast based on the image\'s histogram to improve normalization and line detection in varying lighting conditions.';
+        tipEl.textContent = 'Useful when your dataset mixes very dark and very bright images.';
+        if (originalLabelEl) originalLabelEl.textContent = 'original';
+        if (processedLabelEl) processedLabelEl.textContent = 'adjusted';
+        // Show auto-contrast settings
+        if (settingsEl) settingsEl.classList.remove('hidden');
+        if (autoContrastSettingEl) autoContrastSettingEl.classList.remove('hidden');
+        // Hide other settings
+        if (grayscaleSettingEl) grayscaleSettingEl.classList.add('hidden');
+        document.getElementById('rotate-90-settings')?.classList.add('hidden');
+        document.getElementById('isolate-objects-settings')?.classList.add('hidden');
+        // Hide rotation previews
+        document.getElementById('pre-detail-rotated-1')?.classList.add('hidden');
+        document.getElementById('pre-detail-rotated-2')?.classList.add('hidden');
+        document.getElementById('pre-detail-rotated-3')?.classList.add('hidden');
+        // Load current type value
+        const currentType = (window.dvPreprocessing && window.dvPreprocessing.auto_contrast_type) || 'autocontrast';
+        const typeSelect = document.getElementById('auto-contrast-type-select');
+        if (typeSelect) typeSelect.value = currentType;
+      } else if (key === 'grayscale') {
+        titleEl.textContent = 'Grayscale';
+        descEl.textContent = 'Probabilistically apply grayscale to a subset of the training set.';
+        tipEl.textContent = 'When you want to increase training variance but not discard color information at inference time.';
+        if (originalLabelEl) originalLabelEl.textContent = 'original';
+        // Hide rotation previews, blur preview, show single preview
+        document.getElementById('pre-detail-rotated-1')?.classList.add('hidden');
+        document.getElementById('pre-detail-rotated-2')?.classList.add('hidden');
+        document.getElementById('pre-detail-rotated-3')?.classList.add('hidden');
+        document.getElementById('pre-detail-blurred')?.classList.add('hidden');
+        // Show grayscale settings
+        if (settingsEl) settingsEl.classList.remove('hidden');
+        if (grayscaleSettingEl) grayscaleSettingEl.classList.remove('hidden');
+        document.getElementById('rotate-90-settings')?.classList.add('hidden');
+        // Load current percentage value
+        const currentPercent = (window.dvPreprocessing && window.dvPreprocessing.grayscale_percentage) || 15;
+        const slider = document.getElementById('grayscale-percentage-slider');
+        const valueDisplay = document.getElementById('grayscale-percentage-value');
+        if (slider) slider.value = currentPercent;
+        if (valueDisplay) valueDisplay.textContent = currentPercent + '%';
+      } else if (key === 'rotate_90') {
+        titleEl.textContent = '90° Rotate';
+        descEl.textContent = 'Add 90-degree rotations to help your model be insensitive to camera orientation.';
+        tipEl.textContent = 'If orientation doesn\'t matter (eg they may be taken in portrait/landscape mode or from above).';
+        // Show rotation previews
+        document.getElementById('pre-detail-rotated-1')?.classList.remove('hidden');
+        document.getElementById('pre-detail-rotated-2')?.classList.remove('hidden');
+        document.getElementById('pre-detail-rotated-3')?.classList.remove('hidden');
+        // Show rotation settings
+        if (settingsEl) settingsEl.classList.remove('hidden');
+        document.getElementById('rotate-90-settings')?.classList.remove('hidden');
+        grayscaleSettingEl?.classList.add('hidden');
+        // Load current rotation settings
+        const rotateConfig = (window.dvPreprocessing && window.dvPreprocessing.rotate_90) || {clockwise: true, counter_clockwise: true, upside_down: true};
+        const clockwiseEl = document.getElementById('rotate-90-clockwise');
+        const counterClockwiseEl = document.getElementById('rotate-90-counter-clockwise');
+        const upsideDownEl = document.getElementById('rotate-90-upside-down');
+        if (clockwiseEl) clockwiseEl.checked = rotateConfig.clockwise !== false;
+        if (counterClockwiseEl) counterClockwiseEl.checked = rotateConfig.counter_clockwise !== false;
+        if (upsideDownEl) upsideDownEl.checked = rotateConfig.upside_down !== false;
+      } else if (key === 'isolate_objects') {
+        titleEl.textContent = 'Isolate Objects';
+        descEl.textContent = 'Crop and extract bounding boxes into individual images. (Converts an object detection dataset into a classification dataset.)';
+        tipEl.textContent = 'Useful when you want to train a classification model on individual objects rather than detecting them in full images.';
+        // Hide rotation previews and blur preview
+        document.getElementById('pre-detail-rotated-1')?.classList.add('hidden');
+        document.getElementById('pre-detail-rotated-2')?.classList.add('hidden');
+        document.getElementById('pre-detail-rotated-3')?.classList.add('hidden');
+        document.getElementById('pre-detail-blurred')?.classList.add('hidden');
+        // Show isolate objects settings
+        if (settingsEl) settingsEl.classList.remove('hidden');
+        document.getElementById('isolate-objects-settings')?.classList.remove('hidden');
+        grayscaleSettingEl?.classList.add('hidden');
+        autoContrastSettingEl?.classList.add('hidden');
+        if (blurSettingEl) blurSettingEl.classList.add('hidden');
+        document.getElementById('rotate-90-settings')?.classList.add('hidden');
+        if (originalLabelEl) originalLabelEl.textContent = 'original';
+      } else if (key === 'blur') {
+        titleEl.textContent = 'Blur';
+        descEl.textContent = 'Add random Gaussian blur to help your model be more resilient to camera focus.';
+        tipEl.textContent = 'If your subjects in-the-wild might not be in focus or your model is overfitting on hard edges.';
+        // Hide rotation previews
+        document.getElementById('pre-detail-rotated-1')?.classList.add('hidden');
+        document.getElementById('pre-detail-rotated-2')?.classList.add('hidden');
+        document.getElementById('pre-detail-rotated-3')?.classList.add('hidden');
+        // Show blur preview (dual preview: original and blurred)
+        if (originalLabelEl) originalLabelEl.textContent = '0px';
+        document.getElementById('pre-detail-blurred')?.classList.remove('hidden');
+        const blurredLabelEl = document.getElementById('pre-detail-blurred-label');
+        // Show blur settings
+        if (settingsEl) settingsEl.classList.remove('hidden');
+        if (blurSettingEl) blurSettingEl.classList.remove('hidden');
+        grayscaleSettingEl?.classList.add('hidden');
+        autoContrastSettingEl?.classList.add('hidden');
+        document.getElementById('rotate-90-settings')?.classList.add('hidden');
+        document.getElementById('isolate-objects-settings')?.classList.add('hidden');
+        // Load current blur intensity value
+        const currentIntensity = (window.dvPreprocessing && window.dvPreprocessing.blur_intensity) || 2.5;
+        const slider = document.getElementById('blur-intensity-slider');
+        const valueDisplay = document.getElementById('blur-intensity-value');
+        if (slider) slider.value = currentIntensity;
+        if (valueDisplay) valueDisplay.textContent = currentIntensity.toFixed(1) + 'px';
+        if (blurredLabelEl) blurredLabelEl.textContent = currentIntensity.toFixed(1) + 'px';
+      } else {
+        titleEl.textContent = 'Auto-Orient';
+        descEl.textContent = 'Discard EXIF rotations and standardize pixel ordering.';
+        tipEl.textContent = 'Almost always a good idea, especially for camera phone photos.';
+        if (originalLabelEl) originalLabelEl.textContent = 'original';
+        if (processedLabelEl) processedLabelEl.textContent = 'oriented';
+      }
+
+      modal.classList.remove('hidden');
+    }
+
+    function closePreprocessingDetailModal() {
+      document.getElementById('preprocessing-detail-modal')?.classList.add('hidden');
+    }
+
+    function goBackPreprocessingDetail() {
+      closePreprocessingDetailModal();
+      openPreprocessingOptionsModal();
+    }
+
+    function updateGrayscalePercentage(value) {
+      const valueDisplay = document.getElementById('grayscale-percentage-value');
+      if (valueDisplay) valueDisplay.textContent = value + '%';
+      // Save to config immediately
+      if (!window.dvPreprocessing) window.dvPreprocessing = {};
+      window.dvPreprocessing.grayscale_percentage = parseInt(value);
+    }
+
+    function updateBlurIntensity(value) {
+      const valueDisplay = document.getElementById('blur-intensity-value');
+      const blurredLabelEl = document.getElementById('pre-detail-blurred-label');
+      const intensity = parseFloat(value).toFixed(1);
+      if (valueDisplay) valueDisplay.textContent = intensity + 'px';
+      if (blurredLabelEl) blurredLabelEl.textContent = intensity + 'px';
+      // Save to config immediately
+      if (!window.dvPreprocessing) window.dvPreprocessing = {};
+      window.dvPreprocessing.blur_intensity = parseFloat(value);
+    }
+
+    function applySelectedPreprocessing() {
+      if (!pendingPreKey) return;
+      if (!window.dvPreprocessing) window.dvPreprocessing = {};
+
+      // For grayscale, save the percentage value
+      if (pendingPreKey === 'grayscale') {
+        const slider = document.getElementById('grayscale-percentage-slider');
+        const percentage = slider ? parseInt(slider.value) : 15;
+        window.dvPreprocessing.grayscale = true;
+        window.dvPreprocessing.grayscale_percentage = percentage;
+      } else if (pendingPreKey === 'rotate_90') {
+        // Save rotation checkboxes
+        const clockwiseEl = document.getElementById('rotate-90-clockwise');
+        const counterClockwiseEl = document.getElementById('rotate-90-counter-clockwise');
+        const upsideDownEl = document.getElementById('rotate-90-upside-down');
+        window.dvPreprocessing.rotate_90 = {
+          clockwise: clockwiseEl ? clockwiseEl.checked : true,
+          counter_clockwise: counterClockwiseEl ? counterClockwiseEl.checked : true,
+          upside_down: upsideDownEl ? upsideDownEl.checked : true,
+        };
+        // Only enable if at least one is checked
+        if (window.dvPreprocessing.rotate_90.clockwise || 
+            window.dvPreprocessing.rotate_90.counter_clockwise || 
+            window.dvPreprocessing.rotate_90.upside_down) {
+          window.dvPreprocessing.rotate_90_enabled = true;
+        } else {
+          window.dvPreprocessing.rotate_90_enabled = false;
+        }
+      } else if (pendingPreKey === 'isolate_objects') {
+        // Toggle isolate objects
+        const current = !!window.dvPreprocessing.isolate_objects;
+        window.dvPreprocessing.isolate_objects = !current;
+      } else if (pendingPreKey === 'auto_contrast') {
+        // Save auto-contrast type
+        const typeSelect = document.getElementById('auto-contrast-type-select');
+        const selectedType = typeSelect ? typeSelect.value : 'autocontrast';
+        window.dvPreprocessing.auto_contrast = true;
+        window.dvPreprocessing.auto_contrast_type = selectedType;
+      } else if (pendingPreKey === 'blur') {
+        // Save blur intensity
+        const slider = document.getElementById('blur-intensity-slider');
+        const intensity = slider ? parseFloat(slider.value) : 2.5;
+        window.dvPreprocessing.blur = true;
+        window.dvPreprocessing.blur_intensity = intensity;
+      } else {
+        // Toggle the selected preprocessing step on/off
+        const current = !!window.dvPreprocessing[pendingPreKey];
+        window.dvPreprocessing[pendingPreKey] = !current;
+      }
+      
+      pendingPreKey = null;
+
+      closePreprocessingDetailModal();
+      closePreprocessingOptionsModal();
+      renderPreprocessingSummary();
+    }
+
+    // Augmentation management
+    function addAugmentationStep() {
+      const select = document.getElementById('augmentation-select');
+      const value = select.value;
+      if (!value) return;
+
+      // Check if already added
+      if (window.dvAugmentation.some(a => a.type === value)) {
+        window.showToast?.('This augmentation step is already added.', 'warning');
+        select.value = '';
+        return;
+      }
+
+      // Add to list
+      const step = {
+        type: value,
+        id: Date.now(), // Unique ID for removal
+        config: getDefaultAugmentationConfig(value),
+      };
+      window.dvAugmentation.push(step);
+      
+      // Reset select
+      select.value = '';
+      
+      // Re-render
+      renderAugmentationSteps();
+      renderAugmentationSummary();
+    }
+
+    function getDefaultAugmentationConfig(type) {
+      switch(type) {
+        case 'flip':
+          return { horizontal: true, vertical: false };
+        case 'hue':
+          return { min: -15, max: 15 };
+        case 'saturation':
+          return { min: 0.5, max: 1.5 };
+        case 'brightness':
+          return { min: 0.7, max: 1.3 };
+        case 'rotation':
+          return { min: -15, max: 15 };
+        default:
+          return {};
+      }
+    }
+
+    function removeAugmentationStep(id) {
+      window.dvAugmentation = window.dvAugmentation.filter(a => a.id !== id);
+      renderAugmentationSteps();
+      renderAugmentationSummary();
+    }
+
+    function editAugmentationStep(id) {
+      const step = window.dvAugmentation.find(a => a.id === id);
+      if (!step) return;
+      
+      // For now, just show a simple edit modal or inline edit
+      // You can expand this to open a detailed modal like preprocessing
+      const newConfig = prompt(`Edit ${step.type} configuration (JSON):`, JSON.stringify(step.config, null, 2));
+      if (newConfig) {
+        try {
+          step.config = JSON.parse(newConfig);
+          renderAugmentationSteps();
+          renderAugmentationSummary();
+        } catch (e) {
+          window.showToast?.('Invalid JSON format', 'error');
+        }
+      }
+    }
+
+    function renderAugmentationSteps() {
+      const container = document.getElementById('augmentation-steps-list');
+      if (!container) return;
+
+      if (window.dvAugmentation.length === 0) {
+        container.innerHTML = '';
+        return;
+      }
+
+      container.innerHTML = window.dvAugmentation.map(step => {
+        const displayName = step.type.charAt(0).toUpperCase() + step.type.slice(1);
+        const displayDesc = getAugmentationDescription(step);
+        return `
+          <div class="flex items-center justify-between rounded-lg border border-white/10 bg-slate-800/60 px-3 py-2">
+            <div class="flex-1">
+              <p class="text-[11px] font-semibold text-slate-100">${displayName}</p>
+              <p class="text-[10px] text-slate-400">${displayDesc}</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                onclick="editAugmentationStep(${step.id})"
+                class="text-[10px] text-primary-400 hover:text-primary-300"
+              >
+                Edit
+              </button>
+              <button
+                type="button"
+                onclick="removeAugmentationStep(${step.id})"
+                class="text-[10px] text-slate-400 hover:text-red-400"
+              >
+                ×
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function getAugmentationDescription(step) {
+      const config = step.config;
+      switch(step.type) {
+        case 'flip':
+          const flips = [];
+          if (config.horizontal) flips.push('Horizontal');
+          if (config.vertical) flips.push('Vertical');
+          return flips.length > 0 ? flips.join(', ') : 'Not configured';
+        case 'hue':
+          return `Between ${config.min}° and ${config.max}°`;
+        case 'saturation':
+          return `Between ${config.min}× and ${config.max}×`;
+        case 'brightness':
+          return `Between ${config.min}× and ${config.max}×`;
+        case 'rotation':
+          return `Between ${config.min}° and ${config.max}°`;
+        default:
+          return 'Configured';
+      }
+    }
+
+    function renderAugmentationSummary() {
+      const summaryEl = document.getElementById('dv-augmentation-summary');
+      if (!summaryEl) return;
+
+      if (window.dvAugmentation.length === 0) {
+        summaryEl.textContent = 'No augmentation steps selected.';
+      } else {
+        const names = window.dvAugmentation.map(a => a.type.charAt(0).toUpperCase() + a.type.slice(1));
+        summaryEl.textContent = names.join(', ') + ' enabled.';
+      }
+    }
+
+    // Augmentation Options Modal
+    function openAugmentationOptionsModal() {
+      document.getElementById('augmentation-options-modal')?.classList.remove('hidden');
+      renderAugmentationSummary();
+    }
+
+    function closeAugmentationOptionsModal() {
+      document.getElementById('augmentation-options-modal')?.classList.add('hidden');
+    }
+
+    let pendingAugKey = null;
+
+    function openAugmentationDetail(key) {
+      pendingAugKey = key;
+      const modal = document.getElementById('augmentation-detail-modal');
+      if (!modal) return;
+
+      const titleEl = document.getElementById('aug-detail-title');
+      const descEl = document.getElementById('aug-detail-description');
+      const tipEl = document.getElementById('aug-detail-tip');
+      const settingsEl = document.getElementById('aug-detail-settings');
+
+      // Get existing config if already added
+      const existing = window.dvAugmentation.find(a => a.type === key);
+      const config = existing ? existing.config : getDefaultAugmentationConfig(key);
+
+      // Set title and description based on type
+      const augInfo = getAugmentationInfo(key);
+      titleEl.textContent = augInfo.title;
+      descEl.textContent = augInfo.description;
+      tipEl.textContent = augInfo.tip;
+
+      // Generate settings HTML based on type
+      settingsEl.innerHTML = generateAugmentationSettings(key, config);
+
+      modal.classList.remove('hidden');
+    }
+
+    function getAugmentationInfo(key) {
+      const info = {
+        flip: {
+          title: 'Flip',
+          description: 'Flip images horizontally or vertically to help your model be orientation-agnostic.',
+          tip: 'Useful when object orientation doesn\'t matter (e.g., faces, logos, or symmetric objects).'
+        },
+        rotate_90: {
+          title: '90° Rotate',
+          description: 'Rotate images by 90 degrees to help your model be insensitive to camera orientation.',
+          tip: 'If orientation doesn\'t matter (e.g., they may be taken in portrait/landscape mode or from above).'
+        },
+        crop: {
+          title: 'Crop',
+          description: 'Randomly crop images to help your model focus on different parts of the image.',
+          tip: 'Useful for object detection when objects may appear at different scales or positions.'
+        },
+        rotation: {
+          title: 'Rotation',
+          description: 'Rotate images by arbitrary angles to make your model rotation-invariant.',
+          tip: 'Good for objects that can appear at any angle (e.g., text, logos, or geometric shapes).'
+        },
+        shear: {
+          title: 'Shear',
+          description: 'Apply shear transformation to simulate perspective changes.',
+          tip: 'Useful when objects may appear from different viewing angles.'
+        },
+        grayscale: {
+          title: 'Grayscale',
+          description: 'Convert images to grayscale to reduce color dependency.',
+          tip: 'Useful when color information is not important for detection.'
+        },
+        hue: {
+          title: 'Hue',
+          description: 'Shift image colors to make your model color-invariant.',
+          tip: 'Useful when object color may vary (e.g., different colored cars, clothing).'
+        },
+        saturation: {
+          title: 'Saturation',
+          description: 'Adjust color saturation to handle varying lighting conditions.',
+          tip: 'Useful when images may have washed-out or oversaturated colors.'
+        },
+        brightness: {
+          title: 'Brightness',
+          description: 'Adjust image brightness to handle different lighting conditions.',
+          tip: 'Useful when images may be taken in bright sunlight or dim lighting.'
+        },
+        exposure: {
+          title: 'Exposure',
+          description: 'Adjust image exposure to simulate different camera settings.',
+          tip: 'Useful when images may be overexposed or underexposed.'
+        },
+        blur: {
+          title: 'Blur',
+          description: 'Apply Gaussian blur to simulate out-of-focus images.',
+          tip: 'Useful when images may be slightly out of focus or have motion blur.'
+        },
+        noise: {
+          title: 'Noise',
+          description: 'Add random noise to images to improve robustness.',
+          tip: 'Useful for handling low-quality images or sensor noise.'
+        }
+      };
+      return info[key] || { title: key, description: 'Configure this augmentation.', tip: 'Use this augmentation to improve model robustness.' };
+    }
+
+    function generateAugmentationSettings(key, config) {
+      switch(key) {
+        case 'flip':
+          return `
+            <div class="space-y-2">
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" id="flip-horizontal" ${config.horizontal ? 'checked' : ''} class="h-4 w-4 rounded border-white/20 bg-slate-800 text-primary-500 focus:ring-primary-500">
+                <span class="text-[11px] text-slate-200">Horizontal</span>
+              </label>
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" id="flip-vertical" ${config.vertical ? 'checked' : ''} class="h-4 w-4 rounded border-white/20 bg-slate-800 text-primary-500 focus:ring-primary-500">
+                <span class="text-[11px] text-slate-200">Vertical</span>
+              </label>
+            </div>
+          `;
+        case 'hue':
+          return `
+            <div class="space-y-2">
+              <label class="block text-[11px] font-medium text-slate-200">Hue Range (degrees)</label>
+              <div class="flex items-center gap-2">
+                <input type="number" id="hue-min" value="${config.min || -15}" class="w-20 rounded-md border border-white/10 bg-slate-950 py-1.5 px-2 text-[11px] text-slate-300" step="1">
+                <span class="text-[11px] text-slate-400">to</span>
+                <input type="number" id="hue-max" value="${config.max || 15}" class="w-20 rounded-md border border-white/10 bg-slate-950 py-1.5 px-2 text-[11px] text-slate-300" step="1">
+              </div>
+            </div>
+          `;
+        case 'saturation':
+          return `
+            <div class="space-y-2">
+              <label class="block text-[11px] font-medium text-slate-200">Saturation Range (×)</label>
+              <div class="flex items-center gap-2">
+                <input type="number" id="saturation-min" value="${config.min || 0.5}" class="w-20 rounded-md border border-white/10 bg-slate-950 py-1.5 px-2 text-[11px] text-slate-300" step="0.1">
+                <span class="text-[11px] text-slate-400">to</span>
+                <input type="number" id="saturation-max" value="${config.max || 1.5}" class="w-20 rounded-md border border-white/10 bg-slate-950 py-1.5 px-2 text-[11px] text-slate-300" step="0.1">
+              </div>
+            </div>
+          `;
+        case 'brightness':
+          return `
+            <div class="space-y-2">
+              <label class="block text-[11px] font-medium text-slate-200">Brightness Range (×)</label>
+              <div class="flex items-center gap-2">
+                <input type="number" id="brightness-min" value="${config.min || 0.7}" class="w-20 rounded-md border border-white/10 bg-slate-950 py-1.5 px-2 text-[11px] text-slate-300" step="0.1">
+                <span class="text-[11px] text-slate-400">to</span>
+                <input type="number" id="brightness-max" value="${config.max || 1.3}" class="w-20 rounded-md border border-white/10 bg-slate-950 py-1.5 px-2 text-[11px] text-slate-300" step="0.1">
+              </div>
+            </div>
+          `;
+        case 'rotation':
+          return `
+            <div class="space-y-2">
+              <label class="block text-[11px] font-medium text-slate-200">Rotation Range (degrees)</label>
+              <div class="flex items-center gap-2">
+                <input type="number" id="rotation-min" value="${config.min || -15}" class="w-20 rounded-md border border-white/10 bg-slate-950 py-1.5 px-2 text-[11px] text-slate-300" step="1">
+                <span class="text-[11px] text-slate-400">to</span>
+                <input type="number" id="rotation-max" value="${config.max || 15}" class="w-20 rounded-md border border-white/10 bg-slate-950 py-1.5 px-2 text-[11px] text-slate-300" step="1">
+              </div>
+            </div>
+          `;
+        default:
+          return '<p class="text-[11px] text-slate-400">No additional configuration needed.</p>';
+      }
+    }
+
+    function applySelectedAugmentation() {
+      if (!pendingAugKey) return;
+      if (!window.dvAugmentation) window.dvAugmentation = [];
+
+      // Get or create augmentation step
+      let step = window.dvAugmentation.find(a => a.type === pendingAugKey);
+      if (!step) {
+        step = { type: pendingAugKey, id: Date.now(), config: {} };
+        window.dvAugmentation.push(step);
+      }
+
+      // Update config based on type
+      switch(pendingAugKey) {
+        case 'flip':
+          step.config = {
+            horizontal: document.getElementById('flip-horizontal').checked,
+            vertical: document.getElementById('flip-vertical').checked,
+          };
+          break;
+        case 'hue':
+          step.config = {
+            min: parseFloat(document.getElementById('hue-min').value) || -15,
+            max: parseFloat(document.getElementById('hue-max').value) || 15,
+          };
+          break;
+        case 'saturation':
+          step.config = {
+            min: parseFloat(document.getElementById('saturation-min').value) || 0.5,
+            max: parseFloat(document.getElementById('saturation-max').value) || 1.5,
+          };
+          break;
+        case 'brightness':
+          step.config = {
+            min: parseFloat(document.getElementById('brightness-min').value) || 0.7,
+            max: parseFloat(document.getElementById('brightness-max').value) || 1.3,
+          };
+          break;
+        case 'rotation':
+          step.config = {
+            min: parseFloat(document.getElementById('rotation-min').value) || -15,
+            max: parseFloat(document.getElementById('rotation-max').value) || 15,
+          };
+          break;
+        default:
+          step.config = getDefaultAugmentationConfig(pendingAugKey);
+      }
+
+      pendingAugKey = null;
+      closeAugmentationDetailModal();
+      closeAugmentationOptionsModal();
+      renderAugmentationSteps();
+      renderAugmentationSummary();
+    }
+
+    function closeAugmentationDetailModal() {
+      document.getElementById('augmentation-detail-modal')?.classList.add('hidden');
+    }
+
+    function goBackAugmentationDetail() {
+      closeAugmentationDetailModal();
+      openAugmentationOptionsModal();
+    }
+
+    // CTA buttons in project header
+    function ctaUploadImages() {
+      // Go to Images tab and open file picker
+      switchTab('images');
+      const input = document.getElementById('file-input');
+      if (input) {
+        input.click();
+      } else {
+        window.showToast?.('Scroll down to the Images section to upload.', 'info');
+      }
+    }
+
+    function ctaAttachModel() {
+      // Go to Models tab and open upload model modal
+      switchTab('models');
+      if (typeof openUploadModelModal === 'function') {
+        openUploadModelModal();
+      } else {
+        window.showToast?.('Scroll to the Models tab to upload a model.', 'info');
+      }
+    }
+
+    function ctaGenerateDataset() {
+      // Go to Dataset Versions tab and open the version modal
+      switchTab('datasets');
+      if (typeof openDatasetVersionModal === 'function') {
+        openDatasetVersionModal();
+      } else {
+        window.showToast?.('Scroll to the Dataset Versions tab to create a version.', 'info');
+      }
+    }
+
+    async function submitDatasetVersionForm() {
+      const name = document.getElementById('dv-name').value.trim();
+      const description = document.getElementById('dv-description').value.trim();
+
+      // Helper: support both comma and dot decimals (0,7 -> 0.7)
+      const parseNumber = (id, fallback) => {
+        const raw = (document.getElementById(id)?.value || '').trim().replace(',', '.');
+        const v = parseFloat(raw);
+        return Number.isNaN(v) ? fallback : v;
+      };
+
+      if (!name) {
+        window.showToast?.('Please enter a version name.', 'warning');
+        return;
+      }
+
+      const augmentationConfig = {
+        preprocessing: window.dvPreprocessing || {},
+        augmentation: window.dvAugmentation || [],
+      };
+
+      // Debug: log the config being sent
+      console.log('Sending preprocessing and augmentation config:', JSON.stringify(augmentationConfig, null, 2));
+
+      try {
+        const response = await fetch(`/projects/${projectId}/dataset-versions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name,
+            description,
+            augmentation_config: augmentationConfig,
+          }),
+        });
+
+        const data = await response.json();
+        if (data.success) {
+          closeDatasetVersionModal();
+          window.showToast?.('Dataset version created!', 'success');
+          // Stay on the Dataset Versions tab after reload
+          window.location.href = `/projects/${projectId}?tab=datasets`;
+        } else {
+          window.showToast?.('Failed: ' + (data.error || 'Unknown error'), 'error');
+        }
+      } catch (err) {
+        console.error('Error:', err);
+        window.showToast?.('Failed to create dataset version', 'error');
+      }
+    }
+
+    async function confirmDeleteDatasetVersion(versionId, versionName) {
+      if (!confirm(`Delete dataset version "${versionName}"? This cannot be undone.`)) {
+        return;
+      }
+
+      try {
+        const response = await fetch(`/projects/${projectId}/dataset-versions/${versionId}`, {
+          method: 'DELETE',
+          headers: {
+            'Accept': 'application/json',
+          },
+        });
+
+        if (!response.ok) {
+          const data = await response.json().catch(() => ({}));
+          const msg = data.error || 'Failed to delete dataset version.';
+          window.showToast?.(msg, 'error');
+          return;
+        }
+
+        window.showToast?.('Dataset version deleted.', 'success');
+        // Stay on the Dataset Versions tab
+        window.location.href = `/projects/${projectId}?tab=datasets`;
+      } catch (err) {
+        console.error(err);
+        window.showToast?.('Unexpected error deleting dataset version.', 'error');
+      }
+    }
+
+    async function confirmDeleteImage(imageId, filename) {
+      if (!confirm(`Delete image "${filename}"? This will also delete its annotations.`)) {
+        return;
+      }
+
+      try {
+        const response = await fetch(`/projects/${projectId}/images/${imageId}`, {
+          method: 'DELETE',
+          headers: {
+            'Accept': 'application/json',
+          },
+        });
+
+        if (!response.ok) {
+          const data = await response.json().catch(() => ({}));
+          const msg = data.error || 'Failed to delete image.';
+          window.showToast?.(msg, 'error');
+          return;
+        }
+
+        window.showToast?.('Image deleted.', 'success');
+        // Stay on Images tab
+        window.location.href = `/projects/${projectId}?tab=images`;
+      } catch (err) {
+        console.error(err);
+        window.showToast?.('Unexpected error deleting image.', 'error');
+      }
+    }
+    
+    // Export format modal state
+    let currentExportVersionId = null;
+    let selectedExportFormat = 'yolo_v8';
+
+    function exportDatasetVersion(versionId) {
+      currentExportVersionId = versionId;
+      selectedExportFormat = 'yolo_v8'; // Reset to default
+      // Set the default radio button
+      document.querySelector('input[name="export-format"][value="yolo_v8"]').checked = true;
+      document.getElementById('export-format-modal').classList.remove('hidden');
+    }
+
+    function closeExportFormatModal() {
+      document.getElementById('export-format-modal').classList.add('hidden');
+    }
+
+    function selectExportFormat(format) {
+      selectedExportFormat = format;
+      // Update radio buttons
+      document.querySelectorAll('input[name="export-format"]').forEach(radio => {
+        radio.checked = radio.value === format;
+      });
+    }
+
+    async function confirmExportFormat() {
+      if (!currentExportVersionId || !selectedExportFormat) {
+        window.showToast?.('Please select an export format', 'warning');
+        return;
+      }
+
+      if (!['yolo_v8', 'yolo_v11', 'coco'].includes(selectedExportFormat)) {
+        window.showToast?.('Invalid export format', 'error');
+        return;
+      }
+
+      closeExportFormatModal();
+
+      try {
+        const response = await fetch(`/projects/${projectId}/dataset-versions/${currentExportVersionId}/export`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({format: selectedExportFormat}),
+        });
+        
+        const data = await response.json();
+        if (data.success) {
+          if (data.export.status === 'completed') {
+            // Normalize path for Windows backslashes
+            const normalizedPath = String(data.export.file_path || '').replace(/\\\\/g, '/');
+            const downloadUrl = `/exports/${normalizedPath}`;
+            window.showToast?.('Export completed. Starting download…', 'success');
+            window.open(downloadUrl, '_blank');
+          } else {
+            window.showToast?.(
+              `Export ${data.export.status}. Check the Exports tab for status.`,
+              'info'
+            );
+          }
+          // After export, stay on Exports tab
+          setTimeout(() => {
+            window.location.href = `/projects/${projectId}?tab=exports`;
+          }, 800);
+        } else {
+          window.showToast?.('Export failed: ' + (data.error || 'Unknown error'), 'error');
+        }
+      } catch (error) {
+        console.error('Export error:', error);
+        window.showToast?.('Failed to create export', 'error');
+      }
+    }
+
+    async function confirmDeleteExport(exportId) {
+      if (!confirm('Delete this export? This will remove the record from the project view.')) {
+        return;
+      }
+
+      try {
+        const response = await fetch(`/exports/${exportId}`, {
+          method: 'DELETE',
+          headers: {
+            'Accept': 'application/json',
+          },
+        });
+
+        if (!response.ok) {
+          const data = await response.json().catch(() => ({}));
+          const msg = data.error || 'Failed to delete export.';
+          window.showToast?.(msg, 'error');
+          return;
+        }
+
+        window.showToast?.('Export deleted.', 'success');
+        // Stay on Exports tab
+        window.location.href = `/projects/${projectId}?tab=exports`;
+      } catch (err) {
+        console.error(err);
+        window.showToast?.('Unexpected error deleting export.', 'error');
+      }
+    }
+
+    async function confirmDeleteModel(modelId, modelName) {
+      if (!confirm(`Delete model "${modelName}"? This cannot be undone and may affect auto-annotation.`)) {
+        return;
+      }
+
+      try {
+        const response = await fetch(`/projects/${projectId}/models/${modelId}`, {
+          method: 'DELETE',
+          headers: {
+            'Accept': 'application/json',
+          },
+        });
+
+        if (!response.ok) {
+          const data = await response.json().catch(() => ({}));
+          const msg = data.error || 'Failed to delete model.';
+          window.showToast?.(msg, 'error');
+          return;
+        }
+
+        window.showToast?.('Model deleted.', 'success');
+        // Stay on Models tab
+        window.location.href = `/projects/${projectId}?tab=models`;
+      } catch (err) {
+        console.error(err);
+        window.showToast?.('Unexpected error deleting model.', 'error');
+      }
+    }
+
+    async function confirmDeleteProject(projId, projectName) {
+      const message = `Delete project "${projectName}"?\n\nThis will PERMANENTLY delete:\n- All images and their files\n- All models and their files\n- All dataset versions and exports\n- All annotations and classes\n- All project data\n\nThis action CANNOT be undone!`;
+      
+      if (!confirm(message)) {
+        return;
+      }
+
+      // Double confirmation for safety
+      if (!confirm(`Are you absolutely sure you want to delete "${projectName}"? This is your last chance to cancel.`)) {
+        return;
+      }
+
+      try {
+        const response = await fetch(`/projects/${projId}`, {
+          method: 'DELETE',
+          headers: {
+            'Accept': 'application/json',
+          },
+        });
+
+        if (!response.ok) {
+          const data = await response.json().catch(() => ({}));
+          const msg = data.error || 'Failed to delete project.';
+          window.showToast?.(msg, 'error');
+          return;
+        }
+
+        const data = await response.json();
+        window.showToast?.(data.message || 'Project deleted successfully.', 'success');
+        // Redirect to dashboard after deletion
+        setTimeout(() => {
+          window.location.href = '/';
+        }, 1000);
+      } catch (err) {
+        console.error(err);
+        window.showToast?.('Unexpected error deleting project.', 'error');
+      }
+    }
+
+    // Fine-tune modal state
+    let currentFineTuneVersionId = null;
+
+    function openFineTuneModal(versionId, versionName) {
+      currentFineTuneVersionId = versionId;
+      document.getElementById('fine-tune-version-name').textContent = versionName;
+      document.getElementById('fine-tune-epochs').value = 50;
+      document.getElementById('fine-tune-imgsz').value = 500;
+      document.getElementById('fine-tune-batch').value = 16;
+      document.getElementById('fine-tune-lr0').value = 0.01;
+      document.getElementById('fine-tune-model-name').value = `fine-tuned-${versionName}`;
+      // Reset to uploaded model by default
+      document.getElementById('use-uploaded-model').checked = true;
+      document.getElementById('use-pretrained-model').checked = false;
+      toggleModelSource();
+      document.getElementById('fine-tune-modal').classList.remove('hidden');
+    }
+
+    function closeFineTuneModal() {
+      document.getElementById('fine-tune-modal').classList.add('hidden');
+      currentFineTuneVersionId = null;
+    }
+
+    function toggleModelSource() {
+      const usePretrained = document.getElementById('use-pretrained-model').checked;
+      const archSelect = document.getElementById('pretrained-arch-select');
+      if (usePretrained) {
+        archSelect.classList.remove('hidden');
+      } else {
+        archSelect.classList.add('hidden');
+      }
+    }
+
+    async function startFineTune() {
+      if (!currentFineTuneVersionId) {
+        window.showToast?.('No dataset version selected', 'error');
+        return;
+      }
+
+      const epochs = parseInt(document.getElementById('fine-tune-epochs').value);
+      const imgsz = parseInt(document.getElementById('fine-tune-imgsz').value);
+      const batch = parseInt(document.getElementById('fine-tune-batch').value);
+      const lr0 = parseFloat(document.getElementById('fine-tune-lr0').value);
+      const modelName = document.getElementById('fine-tune-model-name').value.trim();
+
+      if (!modelName) {
+        window.showToast?.('Please enter a model name', 'warning');
+        return;
+      }
+
+      if (epochs < 1 || epochs > 1000) {
+        window.showToast?.('Epochs must be between 1 and 1000', 'warning');
+        return;
+      }
+
+      if (imgsz < 64 || imgsz > 2048) {
+        window.showToast?.('Image size must be between 64 and 2048', 'warning');
+        return;
+      }
+
+      // Store version ID before closing modal (which sets it to null)
+      const versionId = currentFineTuneVersionId;
+      if (!versionId) {
+        window.showToast?.('No dataset version selected', 'error');
+        return;
+      }
+
+      closeFineTuneModal();
+      window.showToast?.('Starting training... This may take a while.', 'info');
+
+      // Check if using pretrained architecture
+      const usePretrained = document.getElementById('use-pretrained-model').checked;
+      const pretrainedArch = usePretrained 
+        ? document.getElementById('fine-tune-pretrained-arch').value 
+        : null;
+
+      try {
+        const requestBody = {
+          epochs,
+          imgsz,
+          batch,
+          lr0,
+          model_name: modelName,
+        };
+
+        if (usePretrained && pretrainedArch) {
+          requestBody.use_pretrained = true;
+          requestBody.pretrained_arch = pretrainedArch;
+        }
+
+        const response = await fetch(`/projects/${projectId}/dataset-versions/${versionId}/fine-tune`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify(requestBody),
+        });
+
+        const data = await response.json();
+        if (data.success) {
+          window.showToast?.(
+            `Training started! Model will be saved as "${modelName}". Check the Models tab for progress.`,
+            'success'
+          );
+          // Refresh to show the new model
+          setTimeout(() => {
+            window.location.href = `/projects/${projectId}?tab=models`;
+          }, 2000);
+        } else {
+          let errorMsg = data.error || 'Unknown error';
+          if (data.suggestion) {
+            errorMsg += '\n' + data.suggestion;
+          }
+          if (data.debug) {
+            console.error('Training debug info:', data.debug);
+          }
+          console.error('Training error:', data);
+          window.showToast?.(errorMsg, 'error');
+        }
+      } catch (error) {
+        console.error('Fine-tune error:', error);
+        let errorMsg = 'Failed to start training';
+        if (error.message) {
+          errorMsg += ': ' + error.message;
+        }
+        window.showToast?.(errorMsg, 'error');
+      }
+    }
+
+    // Model upload modal state
+    let selectedModelFile = null;
+
+    function openUploadModelModal() {
+      // Reset form
+      document.getElementById('upload-model-file-input').value = '';
+      document.getElementById('upload-model-name').value = '';
+      document.getElementById('upload-model-architecture').value = 'yolo11m';
+      document.getElementById('upload-model-description').value = '';
+      document.getElementById('upload-model-filename').textContent = 'No file selected';
+      selectedModelFile = null;
+      
+      const modal = document.getElementById('upload-model-modal');
+      modal.classList.remove('hidden');
+      
+      // Focus on the name input after a brief delay
+      setTimeout(() => {
+        const nameInput = document.getElementById('upload-model-name');
+        if (nameInput) {
+          nameInput.focus();
+        }
+      }, 100);
+    }
+
+    function closeUploadModelModal() {
+      // Only close if explicitly called (not from accidental events)
+      const modal = document.getElementById('upload-model-modal');
+      if (!modal || modal.classList.contains('hidden')) {
+        return; // Already closed or doesn't exist
+      }
+      
+      modal.classList.add('hidden');
+      selectedModelFile = null;
+      // Reset form
+      document.getElementById('upload-model-file-input').value = '';
+      document.getElementById('upload-model-name').value = '';
+      document.getElementById('upload-model-description').value = '';
+    }
+
+    function handleModelFileSelect(event) {
+      const file = event.target.files[0];
+      if (!file) {
+        selectedModelFile = null;
+        document.getElementById('upload-model-filename').textContent = 'No file selected';
+        return;
+      }
+
+      if (!file.name.endsWith('.pt')) {
+        window.showToast?.('Please select a .pt file', 'warning');
+        event.target.value = '';
+        selectedModelFile = null;
+        document.getElementById('upload-model-filename').textContent = 'No file selected';
+        return;
+      }
+
+      selectedModelFile = file;
+      document.getElementById('upload-model-filename').textContent = file.name;
+      
+      // Auto-fill model name if empty
+      const nameInput = document.getElementById('upload-model-name');
+      if (!nameInput.value.trim()) {
+        // Remove .pt extension and use filename as default name
+        const defaultName = file.name.replace(/\.pt$/i, '');
+        nameInput.value = defaultName;
+      }
+    }
+
+    async function confirmModelUpload() {
+      if (!selectedModelFile) {
+        window.showToast?.('Please select a model file', 'warning');
+        return;
+      }
+
+      const name = document.getElementById('upload-model-name').value.trim();
+      if (!name) {
+        window.showToast?.('Please enter a model name', 'warning');
+        document.getElementById('upload-model-name').focus();
+        return;
+      }
+
+      const architecture = document.getElementById('upload-model-architecture').value;
+      if (!architecture) {
+        window.showToast?.('Please select an architecture', 'warning');
+        return;
+      }
+
+      const description = document.getElementById('upload-model-description').value.trim();
+
+      // Disable upload button and show loading
+      const uploadBtn = document.getElementById('confirm-upload-model-btn');
+      const originalText = uploadBtn.textContent;
+      uploadBtn.disabled = true;
+      uploadBtn.textContent = '⏳ Uploading...';
+
+      const formData = new FormData();
+      formData.append('model', selectedModelFile);
+      formData.append('name', name);
+      formData.append('architecture', architecture);
+      formData.append('description', description);
+
+      try {
+        const response = await fetch(`/projects/${projectId}/models/upload`, {
+          method: 'POST',
+          body: formData,
+        });
+
+        const data = await response.json();
+        if (data.success) {
+          window.showToast?.('Model uploaded successfully!', 'success');
+          closeUploadModelModal();
+          // Reload to show the new model
+          setTimeout(() => {
+            location.reload();
+          }, 500);
+        } else {
+          window.showToast?.(`Upload failed: ${data.error || 'Unknown error'}`, 'error');
+          uploadBtn.disabled = false;
+          uploadBtn.textContent = originalText;
+        }
+      } catch (error) {
+        console.error('Model upload error:', error);
+        window.showToast?.('Failed to upload model. Check console for details.', 'error');
+        uploadBtn.disabled = false;
+        uploadBtn.textContent = originalText;
+      }
+    }
+  </script>
+{% endblock %}
+
+

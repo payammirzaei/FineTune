@@ -1,0 +1,309 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard · RoboFlowClone{% endblock %}
+
+{% block content %}
+  <section class="flex flex-col gap-4 mb-6">
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div>
+        <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight">
+          Workspace overview
+        </h1>
+        <p class="mt-1 text-sm text-slate-400 max-w-xl">
+          Organize projects, manage models, and shape datasets ready for YOLOv8, YOLOv11,
+          and more. Start from a base model or build datasets from scratch.
+        </p>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button
+          onclick="openImportAnnotationsModal()"
+          class="inline-flex items-center rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-slate-100 hover:bg-white/10 transition"
+        >
+          Import annotations
+        </button>
+        <a
+          href="/projects/new"
+          class="inline-flex items-center rounded-lg bg-gradient-to-r from-primary-500 via-sky-400 to-accent-500 px-3 py-1.5 text-xs font-semibold text-slate-950 shadow-lg shadow-primary-900/40 hover:brightness-110 transition"
+        >
+          + New project
+        </a>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div
+        class="rounded-2xl border border-white/10 bg-slate-950/40 p-4 shadow-sm shadow-slate-950/40"
+      >
+        <p class="text-xs font-semibold text-slate-400 uppercase tracking-wide">
+          Active projects
+        </p>
+        <p class="mt-2 text-2xl font-semibold">
+          {{ projects|length }}
+        </p>
+        <p class="mt-1 text-xs text-slate-500">
+          Projects with at least one dataset version.
+        </p>
+      </div>
+
+      <div
+        class="rounded-2xl border border-primary-500/30 bg-gradient-to-br from-primary-900/60 via-slate-950/60 to-sky-900/60 p-4 shadow-lg shadow-primary-950/40"
+      >
+        <p class="text-xs font-semibold text-primary-200 uppercase tracking-wide">
+          Augmentation presets
+        </p>
+        <p class="mt-2 text-2xl font-semibold text-primary-50">
+          Rotation · Brightness · Flip
+        </p>
+        <p class="mt-1 text-xs text-primary-100/80">
+          Create reusable augmentation recipes per dataset version.
+        </p>
+      </div>
+
+      <div
+        class="rounded-2xl border border-emerald-500/20 bg-emerald-900/30 p-4 shadow-sm shadow-emerald-950/40"
+      >
+        <p class="text-xs font-semibold text-emerald-200 uppercase tracking-wide">
+          Export targets
+        </p>
+        <p class="mt-2 text-2xl font-semibold text-emerald-50">
+          YOLO · COCO
+        </p>
+        <p class="mt-1 text-xs text-emerald-100/80">
+          Keep datasets compatible across training stacks.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="space-y-3">
+    <div class="flex items-center justify-between gap-2">
+      <h2 class="text-sm font-semibold tracking-tight text-slate-100">
+        Projects
+      </h2>
+      <div class="flex items-center gap-2 text-xs">
+        <button
+          class="inline-flex items-center rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] text-slate-200 hover:bg-white/10"
+        >
+          Filters
+        </button>
+        <a
+          href="/projects/new"
+          class="inline-flex items-center rounded-full border border-white/5 bg-white text-[11px] px-2.5 py-1 text-slate-900 font-semibold"
+        >
+          + New project
+        </a>
+      </div>
+    </div>
+
+    <div
+      class="rounded-2xl border border-white/10 bg-slate-950/40 backdrop-blur-sm overflow-hidden"
+    >
+      <table class="min-w-full text-sm">
+        <thead class="bg-slate-900/70 border-b border-white/10">
+          <tr class="text-left text-xs uppercase tracking-wide text-slate-400">
+            <th class="px-4 py-3 font-semibold">Project</th>
+            <th class="px-4 py-3 font-semibold">Task</th>
+            <th class="px-4 py-3 font-semibold">Images</th>
+            <th class="px-4 py-3 font-semibold">Classes</th>
+            <th class="px-4 py-3 font-semibold">Status</th>
+            <th class="px-4 py-3 font-semibold text-right">Open</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-white/5">
+          {% for project in projects %}
+            <tr class="hover:bg-slate-900/40 transition">
+              <td class="px-4 py-3">
+                <div class="flex items-center gap-3">
+                  <div
+                    class="h-8 w-8 rounded-lg bg-gradient-to-tr from-primary-500 to-sky-400 flex items-center justify-center text-xs font-semibold text-slate-950"
+                  >
+                    {{ project.name[:1] }}
+                  </div>
+                  <div>
+                    <p class="font-medium text-slate-50">
+                      {{ project.name }}
+                    </p>
+                    <p class="text-xs text-slate-500">
+                      ID {{ project.id }}
+                    </p>
+                  </div>
+                </div>
+              </td>
+              <td class="px-4 py-3 text-slate-200">
+                {{ project.task }}
+              </td>
+              <td class="px-4 py-3 text-slate-200">
+                {{ project.images }}
+              </td>
+              <td class="px-4 py-3">
+                <div class="flex flex-wrap gap-1">
+                  {% for cls in project.classes %}
+                    <span
+                      class="inline-flex items-center rounded-full bg-slate-800/90 px-2 py-0.5 text-[10px] text-slate-200 border border-white/5"
+                    >
+                      {{ cls }}
+                    </span>
+                  {% endfor %}
+                </div>
+              </td>
+              <td class="px-4 py-3">
+                <span
+                  class="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold border
+                    {% if project.status == 'Active' %}
+                      bg-emerald-500/10 text-emerald-200 border-emerald-500/30
+                    {% else %}
+                      bg-slate-800/80 text-slate-200 border-white/10
+                    {% endif %}
+                  "
+                >
+                  {{ project.status }}
+                </span>
+              </td>
+              <td class="px-4 py-3 text-right">
+                <a
+                  href="/projects/{{ project.id }}"
+                  class="inline-flex items-center rounded-full bg-white/90 px-3 py-1 text-[11px] font-semibold text-slate-900 hover:bg-white"
+                >
+                  Open
+                </a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Import Annotations Modal -->
+  <div
+    id="import-annotations-modal"
+    class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
+  >
+    <div class="w-full max-w-lg rounded-2xl border border-white/10 bg-slate-900 px-6 py-5 shadow-2xl">
+      <div class="mb-4 flex items-center justify-between">
+        <div>
+          <h2 class="text-sm font-semibold text-slate-50">Import Annotations</h2>
+          <p class="mt-1 text-[11px] text-slate-400">
+            Upload a ZIP file containing images and YOLO-format annotation files (.txt).
+          </p>
+        </div>
+        <button
+          onclick="closeImportAnnotationsModal()"
+          class="text-slate-400 hover:text-slate-200"
+        >
+          ✕
+        </button>
+      </div>
+
+      <form id="import-annotations-form" onsubmit="handleImportAnnotations(event)" class="space-y-4">
+        <div>
+          <label class="block text-[11px] font-medium text-slate-200 mb-1">Project</label>
+          <select
+            id="import-project-select"
+            required
+            class="w-full rounded-lg border border-white/10 bg-slate-800/80 px-3 py-2 text-xs text-slate-100 focus:border-primary-500 focus:outline-none"
+          >
+            <option value="">Select a project...</option>
+            {% for project in projects %}
+            <option value="{{ project.id }}">{{ project.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-medium text-slate-200 mb-1">ZIP File</label>
+          <div class="relative">
+            <input
+              type="file"
+              id="import-zip-file"
+              accept=".zip"
+              required
+              class="w-full rounded-lg border border-white/10 bg-slate-800/80 px-3 py-2 text-xs text-slate-100 focus:border-primary-500 focus:outline-none file:mr-4 file:py-1 file:px-2 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-primary-500 file:text-slate-900 hover:file:bg-primary-400"
+            />
+          </div>
+          <p class="mt-1 text-[10px] text-slate-500">
+            ZIP should contain images (.jpg, .png) and matching .txt annotation files (YOLO format).
+          </p>
+        </div>
+
+        <div class="rounded-xl border border-yellow-500/20 bg-yellow-900/20 p-3">
+          <p class="text-[10px] text-yellow-200">
+            <strong>Note:</strong> Annotation files must match image filenames (e.g., image.jpg → image.txt).
+            Each .txt file should contain one annotation per line: <code class="text-yellow-100">class_id x_center y_center width height</code>
+          </p>
+        </div>
+
+        <div class="flex gap-2">
+          <button
+            type="button"
+            onclick="closeImportAnnotationsModal()"
+            class="flex-1 rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium text-slate-100 hover:bg-white/10"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            class="flex-1 rounded-lg bg-gradient-to-r from-primary-500 via-sky-400 to-accent-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:brightness-110"
+          >
+            Import
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    function openImportAnnotationsModal() {
+      document.getElementById('import-annotations-modal').classList.remove('hidden');
+    }
+
+    function closeImportAnnotationsModal() {
+      document.getElementById('import-annotations-modal').classList.add('hidden');
+      document.getElementById('import-annotations-form').reset();
+    }
+
+    async function handleImportAnnotations(event) {
+      event.preventDefault();
+      
+      const projectId = document.getElementById('import-project-select').value;
+      const fileInput = document.getElementById('import-zip-file');
+      
+      if (!projectId || !fileInput.files || fileInput.files.length === 0) {
+        window.showToast?.('Please select a project and ZIP file', 'warning');
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append('zip_file', fileInput.files[0]);
+
+      try {
+        const response = await fetch(`/projects/${projectId}/import-annotations`, {
+          method: 'POST',
+          body: formData,
+        });
+
+        const data = await response.json();
+
+        if (response.ok && data.success) {
+          window.showToast?.(
+            `Successfully imported ${data.imported_count || 0} annotations!`,
+            'success'
+          );
+          closeImportAnnotationsModal();
+          // Refresh page after a short delay to show updated data
+          setTimeout(() => {
+            window.location.reload();
+          }, 1000);
+        } else {
+          window.showToast?.(data.error || 'Failed to import annotations', 'error');
+        }
+      } catch (error) {
+        console.error('Import error:', error);
+        window.showToast?.('Unexpected error importing annotations', 'error');
+      }
+    }
+  </script>
+{% endblock %}
+
+

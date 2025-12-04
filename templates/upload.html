@@ -1,0 +1,328 @@
+{% extends "base.html" %}
+
+{% block title %}Upload · RoboFlowClone{% endblock %}
+
+{% block content %}
+  <div class="max-w-5xl mx-auto space-y-6">
+    <!-- Header -->
+    <div class="flex items-center gap-2">
+      <svg class="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+      </svg>
+      <h1 class="text-2xl font-semibold tracking-tight">Upload</h1>
+    </div>
+
+    <!-- Batch Name and Tags Section -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div>
+        <label for="batch-name" class="block text-xs font-medium text-slate-300 mb-2">
+          Batch Name:
+        </label>
+        <input
+          type="text"
+          id="batch-name"
+          name="batch-name"
+          class="w-full rounded-lg border border-white/10 bg-slate-900/60 px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:border-primary-400 focus:outline-none focus:ring-1 focus:ring-primary-500"
+          placeholder="Uploaded on 12/03/25 at 2:43 pm"
+        />
+      </div>
+
+      <div>
+        <div class="flex items-center gap-1 mb-2">
+          <label for="tags" class="block text-xs font-medium text-slate-300">
+            Tags:
+          </label>
+          <svg class="w-4 h-4 text-slate-500 cursor-help" fill="none" stroke="currentColor" viewBox="0 0 24 24" title="Add tags to organize your images">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+        <input
+          type="text"
+          id="tags"
+          name="tags"
+          class="w-full rounded-lg border border-white/10 bg-slate-900/60 px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:border-primary-400 focus:outline-none focus:ring-1 focus:ring-primary-500"
+          placeholder="Search or add tags for images..."
+        />
+      </div>
+    </div>
+
+    <!-- Create batch instantly checkbox -->
+    <div class="flex items-center gap-2">
+      <input
+        type="checkbox"
+        id="create-batch-instantly"
+        name="create-batch-instantly"
+        checked
+        class="w-4 h-4 rounded border-white/20 bg-slate-900/60 text-primary-500 focus:ring-primary-500 focus:ring-offset-slate-900"
+      />
+      <label for="create-batch-instantly" class="text-sm text-slate-300">
+        Create batch instantly
+      </label>
+    </div>
+
+    <!-- Upload Area -->
+    <div
+      id="upload-area"
+      class="relative rounded-2xl border-2 border-dashed border-white/20 bg-slate-950/40 p-12 text-center transition-colors hover:border-primary-400/50"
+    >
+      <div class="flex flex-col items-center justify-center space-y-4">
+        <!-- Upload Icon -->
+        <div class="w-24 h-24 rounded-full bg-slate-800/60 flex items-center justify-center">
+          <svg class="w-12 h-12 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+          </svg>
+        </div>
+
+        <div class="space-y-2">
+          <p class="text-sm text-slate-300">
+            Drag and drop file(s) to upload, or:
+          </p>
+          <div class="flex items-center justify-center gap-3">
+            <label
+              for="file-input"
+              class="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium text-slate-100 hover:bg-white/10 cursor-pointer transition"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+              Select File(s)
+            </label>
+            <label
+              for="folder-input"
+              class="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium text-slate-100 hover:bg-white/10 cursor-pointer transition"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+              </svg>
+              Select Folder
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Hidden file inputs -->
+      <input
+        type="file"
+        id="file-input"
+        multiple
+        accept=".jpg,.jpeg,.png,.bmp,.webp,.avif,.mov,.mp4,.pdf"
+        class="hidden"
+      />
+      <input
+        type="file"
+        id="folder-input"
+        webkitdirectory
+        directory
+        multiple
+        class="hidden"
+      />
+    </div>
+
+    <!-- Supported Formats Section -->
+    <div class="space-y-3">
+      <h3 class="text-sm font-semibold text-slate-300">Supported Formats</h3>
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+        <!-- Images -->
+        <div class="rounded-lg border border-white/10 bg-slate-900/60 p-4">
+          <div class="flex items-center gap-2 mb-2">
+            <svg class="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+            <span class="text-xs font-semibold text-slate-200">Images</span>
+          </div>
+          <p class="text-xs text-slate-400 mb-1">.jpg, .png, .bmp, .webp, .avif</p>
+          <p class="text-[10px] text-slate-500">*Max size of 20MB and 16,400 × 10,900 pixels.</p>
+        </div>
+
+        <!-- Annotations -->
+        <div class="rounded-lg border border-white/10 bg-slate-900/60 p-4">
+          <div class="flex items-center gap-2 mb-2">
+            <svg class="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+            </svg>
+            <span class="text-xs font-semibold text-slate-200">Annotations</span>
+          </div>
+          <div class="flex items-center gap-1">
+            <p class="text-xs text-slate-400">in 26 formats</p>
+            <svg class="w-3 h-3 text-primary-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+            </svg>
+          </div>
+        </div>
+
+        <!-- Videos -->
+        <div class="rounded-lg border border-white/10 bg-slate-900/60 p-4">
+          <div class="flex items-center gap-2 mb-2">
+            <svg class="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+            </svg>
+            <span class="text-xs font-semibold text-slate-200">Videos</span>
+          </div>
+          <p class="text-xs text-slate-400">.mov, .mp4</p>
+        </div>
+
+        <!-- PDFs -->
+        <div class="rounded-lg border border-white/10 bg-slate-900/60 p-4">
+          <div class="flex items-center gap-2 mb-2">
+            <svg class="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+            </svg>
+            <span class="text-xs font-semibold text-slate-200">PDFs</span>
+          </div>
+          <p class="text-xs text-slate-400">.pdf</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Upload Progress (hidden by default) -->
+    <div id="upload-progress" class="hidden space-y-2">
+      <div class="flex items-center justify-between text-sm">
+        <span class="text-slate-300">Uploading...</span>
+        <span id="upload-status" class="text-slate-400">0%</span>
+      </div>
+      <div class="h-2 w-full rounded-full bg-slate-800 overflow-hidden">
+        <div id="upload-progress-bar" class="h-full bg-gradient-to-r from-primary-500 to-accent-500 transition-all duration-300" style="width: 0%"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Set default batch name with current date/time
+    function setDefaultBatchName() {
+      const now = new Date();
+      const month = String(now.getMonth() + 1).padStart(2, '0');
+      const day = String(now.getDate()).padStart(2, '0');
+      const year = String(now.getFullYear()).slice(-2);
+      const hours = now.getHours() % 12 || 12;
+      const minutes = String(now.getMinutes()).padStart(2, '0');
+      const ampm = now.getHours() >= 12 ? 'pm' : 'am';
+      const batchName = `Uploaded on ${month}/${day}/${year} at ${hours}:${minutes} ${ampm}`;
+      document.getElementById('batch-name').value = batchName;
+    }
+
+    setDefaultBatchName();
+
+    const uploadArea = document.getElementById('upload-area');
+    const fileInput = document.getElementById('file-input');
+    const folderInput = document.getElementById('folder-input');
+    const uploadProgress = document.getElementById('upload-progress');
+    const uploadProgressBar = document.getElementById('upload-progress-bar');
+    const uploadStatus = document.getElementById('upload-status');
+
+    // Drag and drop handlers
+    uploadArea.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      uploadArea.classList.add('border-primary-400', 'bg-slate-900/60');
+    });
+
+    uploadArea.addEventListener('dragleave', (e) => {
+      e.preventDefault();
+      uploadArea.classList.remove('border-primary-400', 'bg-slate-900/60');
+    });
+
+    uploadArea.addEventListener('drop', (e) => {
+      e.preventDefault();
+      uploadArea.classList.remove('border-primary-400', 'bg-slate-900/60');
+      const files = Array.from(e.dataTransfer.files);
+      handleFiles(files);
+    });
+
+    fileInput.addEventListener('change', (e) => {
+      const files = Array.from(e.target.files);
+      handleFiles(files);
+    });
+
+    folderInput.addEventListener('change', (e) => {
+      const files = Array.from(e.target.files);
+      handleFiles(files);
+    });
+
+    async function handleFiles(files) {
+      if (files.length === 0) return;
+
+      // Get form values
+      const batchName = document.getElementById('batch-name').value || 'New Batch';
+      const tags = document.getElementById('tags').value;
+      const createInstantly = document.getElementById('create-batch-instantly').checked;
+
+      // Show progress
+      uploadProgress.classList.remove('hidden');
+      uploadProgressBar.style.width = '0%';
+      uploadStatus.textContent = '0%';
+
+      try {
+        // First, create a project if needed
+        let projectId = null;
+        if (createInstantly) {
+          const projectResponse = await fetch('/upload/create-project', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              name: batchName,
+              tags: tags,
+            }),
+          });
+
+          if (!projectResponse.ok) {
+            throw new Error('Failed to create project');
+          }
+
+          const projectData = await projectResponse.json();
+          projectId = projectData.project_id;
+        }
+
+        // Upload files
+        let uploaded = 0;
+        const total = files.length;
+
+        for (const file of files) {
+          const formData = new FormData();
+          formData.append('file', file);
+
+          if (projectId) {
+            const uploadResponse = await fetch(`/projects/${projectId}/upload`, {
+              method: 'POST',
+              body: formData,
+            });
+
+            if (!uploadResponse.ok) {
+              const error = await uploadResponse.json();
+              throw new Error(error.error || 'Upload failed');
+            }
+
+            uploaded++;
+            const progress = Math.round((uploaded / total) * 100);
+            uploadProgressBar.style.width = `${progress}%`;
+            uploadStatus.textContent = `${progress}%`;
+          }
+        }
+
+        // Success
+        if (window.showToast) {
+          window.showToast(`Successfully uploaded ${uploaded} file(s)`, 'success');
+        }
+
+        // Redirect to project if created
+        if (projectId && createInstantly) {
+          setTimeout(() => {
+            window.location.href = `/projects/${projectId}`;
+          }, 1000);
+        } else {
+          // Reset form
+          uploadProgress.classList.add('hidden');
+          fileInput.value = '';
+          folderInput.value = '';
+        }
+      } catch (error) {
+        console.error('Upload error:', error);
+        if (window.showToast) {
+          window.showToast(error.message || 'Upload failed', 'error');
+        }
+        uploadProgress.classList.add('hidden');
+      }
+    }
+  </script>
+{% endblock %}
+
